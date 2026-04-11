@@ -1,21 +1,41 @@
 {
-  "name": "deploy-verifier",
-  "version": "1.0.0",
+  "name": "rvt",
+  "version": "0.1.0",
   "description": "",
-  "main": "index.js",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "rvt": "./bin/rvt.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "schema"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "check": "biome check .",
+    "pretest": "pnpm build",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
-  "keywords": [],
-  "author": "",
-  "license": "Apache-2.0",
-  "devEngines": {
-    "packageManager": {
-      "name": "pnpm",
-      "version": "11.12.1",
-      "onFail": "download"
-    }
+  "keywords": [
+    "verification",
+    "cli",
+    "agent",
+    "ci"
+  ],
+  "author": {
+    "name": "Grzegorz Karpiak",
+    "email": "grzegorz@karpiak.pl",
+    "url": "https://karpiak.pl"
   },
-  "packageManager": "pnpm@11.12.1",
-  "type": "module"
+  "license": "Apache-2.0"
 }

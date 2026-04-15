@@ -37,5 +37,22 @@
     "email": "grzegorz@karpiak.pl",
     "url": "https://karpiak.pl"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "10.31.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@10.31.0",
+  "dependencies": {
+    "commander": "14.0.3"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.4.9",
+    "@types/node": "25.5.0",
+    "typescript": "6.0.2",
+    "vitest": "4.1.3"
+  }
 }

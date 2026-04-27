@@ -10,6 +10,10 @@ import {
 import type { CheckExecution, CheckStatus, Finding } from "../../src/core/result/types.js";
 import { renderResultJsonSchema } from "../../src/schema/result.js";
 
+/**
+ * The committed schema is a generated artifact: when this test fails on drift,
+ * regenerate it with `pnpm vitest run tests/contract/result-schema.test.ts -u`.
+ */
 const SCHEMA_PATH = "../../schema/rvt-result.schema.json";
 
 function finding(overrides: Partial<Finding> = {}): Finding {
@@ -66,6 +70,7 @@ function emptyEnvelope(): ResultEnvelope {
   };
 }
 
+/** Builds a self-consistent envelope: findings and summary are derived from the checks. */
 function envelopeWith(
   checks: CheckExecution[],
   run: Partial<ResultEnvelope["run"]> = {},

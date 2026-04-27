@@ -1,5 +1,9 @@
 import { Type, type Static } from "@sinclair/typebox";
 
+/**
+ * Evidence that justifies a detection. `detail` is safe text: it never carries
+ * values from `.env*` or other secret-bearing files (architecture-plan §2.4).
+ */
 export const StackEvidenceSchema = Type.Object(
   {
     kind: Type.Union([
@@ -37,6 +41,7 @@ export type PackageManager = Static<typeof PackageManagerSchema>;
 
 export const WorkspaceNodeSchema = Type.Object(
   {
+    /** Stable id: posix relative path, "." for the repository root. */
     id: Type.String({ minLength: 1 }),
     name: Type.Optional(Type.String()),
     path: Type.String({ minLength: 1 }),
@@ -103,6 +108,7 @@ export const StackAmbiguitySchema = Type.Object(
 );
 export type StackAmbiguity = Static<typeof StackAmbiguitySchema>;
 
+/** Detected stack. The repository root is always workspace node 0. */
 export const StackModelSchema = Type.Object(
   {
     root: Type.String({ minLength: 1 }),

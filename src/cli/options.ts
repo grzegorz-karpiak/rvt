@@ -22,6 +22,12 @@ function choice(
   return new Option(flags, description).choices(choices).default(fallback);
 }
 
+/**
+ * Registers the stage 1 global options on a command. They are added to the
+ * root program and to every subcommand so both `rvt --root x check` and
+ * `rvt check --root x` parse, as the CLI spec allows global options before or
+ * after the command name.
+ */
 export function addGlobalOptions(command: Command): Command {
   return command
     .addOption(new Option("-r, --root <dir>", "project root").default(process.cwd()))

@@ -60,6 +60,10 @@ export type RunInfo = Static<typeof RunInfoSchema>;
 
 export const RESULT_SCHEMA_VERSION = "1.0" as const;
 
+/**
+ * The stable agent/CI interface (D-106). There is deliberately no random run id:
+ * it would break determinism; the future MCP adapter keeps run handles in memory.
+ */
 export const ResultEnvelopeSchema = Type.Object(
   {
     schemaVersion: Type.Literal(RESULT_SCHEMA_VERSION),
@@ -97,6 +101,10 @@ const REASON_REQUIRED_STATUSES: ReadonlySet<CheckStatus> = new Set([
   "error",
 ]);
 
+/**
+ * Derives the summary counts from the executed checks and findings. Reporters,
+ * policy and the contract test all use this so the counts cannot drift.
+ */
 export function summarize(
   checks: readonly CheckExecution[],
   findings: readonly Finding[],
@@ -145,6 +153,11 @@ export interface ValidateOptions {
   failOn?: Severity;
 }
 
+/**
+ * Validates an envelope against the schema and the cross-field invariants that
+ * JSON Schema cannot express (architecture-plan §2.2). Returns an empty array
+ * when the envelope is valid.
+ */
 export function validateResultEnvelope(
   value: unknown,
   options: ValidateOptions = {},

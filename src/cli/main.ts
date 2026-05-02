@@ -11,7 +11,7 @@ const EXIT_INCOMPLETE = 2;
 function buildProgram(onCheck: () => void): Command {
   const program = new Command()
     .name("rvt")
-    .description("")
+    .description("Deterministic verification for agent-driven development.")
     .version(version, "-v, --version", "print version and exit")
     .showHelpAfterError("Run 'rvt --help' to see the available commands and options.")
     .exitOverride();

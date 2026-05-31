@@ -39,6 +39,21 @@ export const PackageManagerSchema = Type.Object(
 );
 export type PackageManager = Static<typeof PackageManagerSchema>;
 
+export const LanguageNameSchema = Type.Union([
+  Type.Literal("javascript"),
+  Type.Literal("typescript"),
+]);
+export type LanguageName = Static<typeof LanguageNameSchema>;
+
+export const LanguageSchema = Type.Object(
+  {
+    name: LanguageNameSchema,
+    evidence: Type.Array(StackEvidenceSchema),
+  },
+  { additionalProperties: false },
+);
+export type Language = Static<typeof LanguageSchema>;
+
 export const WorkspaceNodeSchema = Type.Object(
   {
     /** Stable id: posix relative path, "." for the repository root. */
@@ -113,6 +128,8 @@ export const StackModelSchema = Type.Object(
   {
     root: Type.String({ minLength: 1 }),
     packageManagers: Type.Array(PackageManagerSchema),
+    /** Additive optional field: envelopes without it stay valid. */
+    languages: Type.Optional(Type.Array(LanguageSchema)),
     workspaces: Type.Array(WorkspaceNodeSchema),
     applications: Type.Array(ApplicationNodeSchema),
     infrastructure: StackInfrastructureSchema,

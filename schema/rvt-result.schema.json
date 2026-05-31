@@ -255,6 +255,80 @@
             }
           }
         },
+        "languages": {
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "name",
+              "evidence"
+            ],
+            "properties": {
+              "name": {
+                "anyOf": [
+                  {
+                    "const": "javascript",
+                    "type": "string"
+                  },
+                  {
+                    "const": "typescript",
+                    "type": "string"
+                  }
+                ]
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "path",
+                    "detail"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "anyOf": [
+                        {
+                          "const": "manifest-dependency",
+                          "type": "string"
+                        },
+                        {
+                          "const": "config-file",
+                          "type": "string"
+                        },
+                        {
+                          "const": "lockfile",
+                          "type": "string"
+                        },
+                        {
+                          "const": "workspace-glob",
+                          "type": "string"
+                        },
+                        {
+                          "const": "tool-config",
+                          "type": "string"
+                        },
+                        {
+                          "const": "file-presence",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "path": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "workspaces": {
           "type": "array",
           "items": {

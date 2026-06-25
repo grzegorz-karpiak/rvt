@@ -1,4 +1,6 @@
 import { type Command, Option } from "commander";
+import { DEFAULT_FAIL_ON } from "../core/result/envelope.js";
+import { SEVERITY_ORDER, type Severity } from "../core/result/types.js";
 
 export const FORMATS = ["terminal", "json", "sarif"] as const;
 export const COLOR_MODES = ["auto", "always", "never"] as const;
@@ -11,6 +13,7 @@ export interface GlobalOptions {
   format: OutputFormat;
   output?: string;
   color: ColorMode;
+  failOn: Severity;
 }
 
 function choice(
@@ -33,5 +36,42 @@ export function addGlobalOptions(command: Command): Command {
     .addOption(new Option("-r, --root <dir>", "project root").default(process.cwd()))
     .addOption(choice("-f, --format <fmt>", "output format", FORMATS, "terminal"))
     .addOption(new Option("-o, --output <file>", "write the formatted report to a file"))
-    .addOption(choice("--color <mode>", "color mode", COLOR_MODES, "auto"));
+    .addOption(choice("--color <mode>", "color mode", COLOR_MODES, "auto"))
+    .addOption(
+      choice(
+        "--fail-on <severity>",
+        "lowest severity that blocks the run",
+        SEVERITY_ORDER,
+        DEFAULT_FAIL_ON,
+      ),
+    );
+}
+
+/**
+ * Reads the effective global options for a subcommand. The same options exist
+ * on the root program and on the leaf command, and commander's
+ * `optsWithGlobals()` lets the root overwrite the leaf - defaults included - so
+ * each value is taken from the nearest level where it came from the command
+ * line (`source === "cli"`), then from the leaf default.
+ */
+export function resolveGlobalOptions(command: Command): GlobalOptions {
+  const resolved = {
+    root: resolveOption<string>(command, "root"),
+    format: resolveOption<OutputFormat>(command, "format"),
+    color: resolveOption<ColorMode>(command, "color"),
+    failOn: resolveOption<Severity>(command, "failOn"),
+  };
+  const output = resolveOption<string | undefined>(command, "output");
+  return output === undefined ? resolved : { ...resolved, output };
+}
+
+function resolveOption<T>(command: Command, name: string): T {
+  let current: Command | undefined = command;
+  while (current !== undefined) {
+    if (current.getOptionValueSource(name) === "cli") {
+      return current.getOptionValue(name) as T;
+    }
+    current = current.parent ?? undefined;
+  }
+  return command.getOptionValue(name) as T;
 }

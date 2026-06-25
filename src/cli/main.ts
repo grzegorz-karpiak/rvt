@@ -1,14 +1,14 @@
 import { createRequire } from "node:module";
 import { Command, CommanderError } from "commander";
-import { addGlobalOptions } from "./options.js";
+import { type CheckOptions, runCheck } from "./commands/check.js";
+import { EXIT_INCOMPLETE, EXIT_OK } from "./exit.js";
+import { addGlobalOptions, resolveGlobalOptions } from "./options.js";
+import { resolveColor } from "./output.js";
 
 const require = createRequire(import.meta.url);
 const { version } = require("../../package.json") as { version: string };
 
-/** Exit code for a run that produced no verification result (usage error, unsupported project). */
-const EXIT_INCOMPLETE = 2;
-
-function buildProgram(onCheck: () => void): Command {
+function buildProgram(onCheck: (command: Command) => Promise<void>): Command {
   const program = new Command()
     .name("rvt")
     .description("Deterministic verification for agent-driven development.")
@@ -19,9 +19,20 @@ function buildProgram(onCheck: () => void): Command {
   addGlobalOptions(program);
   addGlobalOptions(
     program.command("check").description("detect the current stack and run selected checks"),
-  ).action(onCheck);
+  ).action(async (_options: unknown, command: Command) => {
+    await onCheck(command);
+  });
 
   return program;
+}
+
+function checkOptions(command: Command): CheckOptions {
+  const options = resolveGlobalOptions(command);
+  return {
+    ...options,
+    color: resolveColor(options.color, { isTTY: process.stdout.isTTY, env: process.env }),
+    rvtVersion: version,
+  };
 }
 
 /**
@@ -29,10 +40,9 @@ function buildProgram(onCheck: () => void): Command {
  * `process.exit()` so it stays testable and `bin/rvt.js` owns the exit.
  */
 export async function main(argv: string[]): Promise<number> {
-  let exitCode = 0;
-  const program = buildProgram(() => {
-    process.stderr.write("rvt check: not implemented yet\n");
-    exitCode = EXIT_INCOMPLETE;
+  let exitCode = EXIT_OK;
+  const program = buildProgram(async (command) => {
+    exitCode = await runCheck(checkOptions(command));
   });
 
   // `rvt` with no command prints help but is not a success (CLI spec).
@@ -46,9 +56,12 @@ export async function main(argv: string[]): Promise<number> {
   } catch (error) {
     if (error instanceof CommanderError) {
       // 0 is help/version (already printed); everything else is a usage error.
-      return error.exitCode === 0 ? 0 : EXIT_INCOMPLETE;
+      return error.exitCode === 0 ? EXIT_OK : EXIT_INCOMPLETE;
     }
-    throw error;
+    // An unexpected failure must never masquerade as "blocked" (exit 1).
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`rvt: internal error: ${message}\n`);
+    return EXIT_INCOMPLETE;
   }
   return exitCode;
 }

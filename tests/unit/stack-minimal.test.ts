@@ -73,7 +73,11 @@ describe("detectStack on fixtures/basic-ts", () => {
         name: "typescript",
         evidence: [
           { kind: "manifest-dependency", path: "package.json", detail: "typescript dependency" },
-          { kind: "config-file", path: "tsconfig.json", detail: "TypeScript project configuration" },
+          {
+            kind: "config-file",
+            path: "tsconfig.json",
+            detail: "TypeScript project configuration",
+          },
         ],
       },
     ]);

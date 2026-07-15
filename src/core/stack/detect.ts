@@ -121,9 +121,7 @@ async function inspectRoot(input: string): Promise<RootInspection> {
 }
 
 type Manifest =
-  | { kind: "missing" }
-  | { kind: "invalid" }
-  | { kind: "valid"; value: Record<string, unknown> };
+  { kind: "missing" } | { kind: "invalid" } | { kind: "valid"; value: Record<string, unknown> };
 
 async function readManifest(root: string): Promise<Manifest> {
   let raw: string;

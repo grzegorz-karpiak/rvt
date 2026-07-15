@@ -155,9 +155,7 @@ function inspectManifest(manifestPath: string, raw: string): Finding[] {
   return findings;
 }
 
-type ParsedManifest =
-  | { ok: true; value: Record<string, unknown> }
-  | { ok: false; actual: string };
+type ParsedManifest = { ok: true; value: Record<string, unknown> } | { ok: false; actual: string };
 
 function parseManifest(raw: string): ParsedManifest {
   let parsed: unknown;

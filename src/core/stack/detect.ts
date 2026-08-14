@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { createEvidence, sortEvidence } from "./evidence.js";
+import { detectApplications } from "./frameworks.js";
 import type {
   Language,
   PackageManager,
@@ -8,8 +9,8 @@ import type {
   StackAmbiguity,
   StackEvidence,
   StackModel,
-  WorkspaceNode,
 } from "./model.js";
+import { discoverWorkspaces } from "./workspaces.js";
 
 export type StackDetectionCode = "invalid-root" | "unsupported-project";
 
@@ -48,7 +49,15 @@ const ROOT_HINT = "Pass --root pointing to an existing project directory.";
  * whitelisted files directly under `root`; it never walks the tree and never
  * touches `.env*` files.
  */
-export async function detectStack(inputRoot: string): Promise<StackDetection> {
+export interface StackDetectOptions {
+  /** Extra root-relative ignore globs for workspace and infrastructure discovery. */
+  ignore?: readonly string[];
+}
+
+export async function detectStack(
+  inputRoot: string,
+  options: StackDetectOptions = {},
+): Promise<StackDetection> {
   const inspected = await inspectRoot(inputRoot);
   if (!inspected.ok) {
     return inspected;
@@ -74,6 +83,13 @@ export async function detectStack(inputRoot: string): Promise<StackDetection> {
     isFile(path.join(root, "tsconfig.json")),
     detectPackageManagers(root, value),
   ]);
+  const workspaceDiscovery = await discoverWorkspaces(root, {
+    ...(options.ignore === undefined ? {} : { ignore: options.ignore }),
+    ...(managers.workspaceManager === undefined
+      ? {}
+      : { packageManager: managers.workspaceManager }),
+  });
+  const frameworkDetection = await detectApplications(root, workspaceDiscovery.workspaces);
 
   return {
     ok: true,
@@ -81,10 +97,14 @@ export async function detectStack(inputRoot: string): Promise<StackDetection> {
       root,
       packageManagers: managers.packageManagers,
       languages: detectLanguages(value, hasTsconfig),
-      workspaces: [buildRootWorkspace(value, managers.workspaceManager)],
-      applications: [],
+      workspaces: frameworkDetection.workspaces,
+      applications: frameworkDetection.applications,
       infrastructure: { dockerfiles: [], composeFiles: [], githubWorkflows: [] },
-      ambiguity: managers.ambiguity,
+      ambiguity: [
+        ...managers.ambiguity,
+        ...workspaceDiscovery.ambiguity,
+        ...frameworkDetection.ambiguity,
+      ],
     },
   };
 }
@@ -282,21 +302,6 @@ function declaresDependency(manifest: Record<string, unknown>, dependency: strin
       Object.hasOwn(value, dependency)
     );
   });
-}
-
-function buildRootWorkspace(
-  manifest: Record<string, unknown> | undefined,
-  packageManager: PackageManagerName | undefined,
-): WorkspaceNode {
-  const rawName = manifest?.name;
-  const name = typeof rawName === "string" && rawName.trim() !== "" ? rawName : undefined;
-  return {
-    id: ".",
-    ...(name === undefined ? {} : { name }),
-    path: ".",
-    kind: "root",
-    ...(packageManager === undefined ? {} : { packageManager }),
-  };
 }
 
 function nodeErrorCode(error: unknown): string | undefined {

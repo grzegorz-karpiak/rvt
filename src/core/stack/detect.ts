@@ -2,13 +2,16 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { createEvidence, sortEvidence } from "./evidence.js";
 import { detectApplications } from "./frameworks.js";
-import type {
-  Language,
-  PackageManager,
-  PackageManagerName,
-  StackAmbiguity,
-  StackEvidence,
-  StackModel,
+import { discoverInfrastructure } from "./infrastructure.js";
+import {
+  type Language,
+  PACKAGE_MANAGER_ORDER,
+  type PackageManager,
+  type PackageManagerName,
+  type StackAmbiguity,
+  type StackEvidence,
+  type StackModel,
+  sortStack,
 } from "./model.js";
 import { discoverWorkspaces } from "./workspaces.js";
 
@@ -17,13 +20,6 @@ export type StackDetectionCode = "invalid-root" | "unsupported-project";
 export type StackDetection =
   | { ok: true; stack: StackModel }
   | { ok: false; code: StackDetectionCode; root: string; message: string; hint: string };
-
-const PACKAGE_MANAGER_ORDER = [
-  "npm",
-  "pnpm",
-  "yarn",
-  "bun",
-] as const satisfies readonly PackageManagerName[];
 
 const LOCKFILES = [
   ["package-lock.json", "npm"],
@@ -79,9 +75,10 @@ export async function detectStack(
   }
 
   const value = manifest.kind === "valid" ? manifest.value : undefined;
-  const [hasTsconfig, managers] = await Promise.all([
+  const [hasTsconfig, managers, infrastructure] = await Promise.all([
     isFile(path.join(root, "tsconfig.json")),
     detectPackageManagers(root, value),
+    discoverInfrastructure(root, options.ignore === undefined ? {} : { ignore: options.ignore }),
   ]);
   const workspaceDiscovery = await discoverWorkspaces(root, {
     ...(options.ignore === undefined ? {} : { ignore: options.ignore }),
@@ -93,19 +90,19 @@ export async function detectStack(
 
   return {
     ok: true,
-    stack: {
+    stack: sortStack({
       root,
       packageManagers: managers.packageManagers,
       languages: detectLanguages(value, hasTsconfig),
       workspaces: frameworkDetection.workspaces,
       applications: frameworkDetection.applications,
-      infrastructure: { dockerfiles: [], composeFiles: [], githubWorkflows: [] },
+      infrastructure,
       ambiguity: [
         ...managers.ambiguity,
         ...workspaceDiscovery.ambiguity,
         ...frameworkDetection.ambiguity,
       ],
-    },
+    }),
   };
 }
 

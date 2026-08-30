@@ -1,4 +1,5 @@
-import { Type, type Static } from "@sinclair/typebox";
+import { type Static, Type } from "@sinclair/typebox";
+import { sortEvidence } from "./evidence.js";
 
 /**
  * Evidence that justifies a detection. `detail` is safe text: it never carries
@@ -138,3 +139,65 @@ export const StackModelSchema = Type.Object(
   { additionalProperties: false },
 );
 export type StackModel = Static<typeof StackModelSchema>;
+
+/** Canonical package-manager order shared by detection and serialization. */
+export const PACKAGE_MANAGER_ORDER = [
+  "npm",
+  "pnpm",
+  "yarn",
+  "bun",
+] as const satisfies readonly PackageManagerName[];
+
+/**
+ * Returns a canonical copy of the stack: every array is stable-sorted and every
+ * nested evidence list re-ordered, so two detections of the same tree serialize
+ * to identical JSON. The input is never mutated and the contract shape is kept.
+ */
+export function sortStack(stack: StackModel): StackModel {
+  const languages =
+    stack.languages === undefined
+      ? undefined
+      : stack.languages
+          .map((entry) => ({ ...entry, evidence: sortEvidence(entry.evidence) }))
+          .sort((left, right) => compare(left.name, right.name));
+
+  return {
+    ...stack,
+    packageManagers: stack.packageManagers
+      .map((entry) => ({ ...entry, evidence: sortEvidence(entry.evidence) }))
+      .sort((left, right) => managerRank(left.name) - managerRank(right.name)),
+    ...(languages === undefined ? {} : { languages }),
+    workspaces: [...stack.workspaces].sort((left, right) => compare(left.id, right.id)),
+    applications: stack.applications
+      .map((entry) => ({
+        ...entry,
+        frameworks: entry.frameworks
+          .map((framework) => ({ ...framework, evidence: sortEvidence(framework.evidence) }))
+          .sort((left, right) => compare(left.name, right.name)),
+      }))
+      .sort((left, right) => compare(left.id, right.id)),
+    infrastructure: {
+      dockerfiles: [...stack.infrastructure.dockerfiles].sort(compare),
+      composeFiles: [...stack.infrastructure.composeFiles].sort(compare),
+      githubWorkflows: [...stack.infrastructure.githubWorkflows].sort(compare),
+    },
+    ambiguity: stack.ambiguity
+      .map((entry) => ({ ...entry, candidates: [...entry.candidates] }))
+      .sort(
+        (left, right) =>
+          compare(left.kind, right.kind) ||
+          compare(left.message, right.message) ||
+          compare(left.candidates.join("\n"), right.candidates.join("\n")),
+      ),
+  };
+}
+
+function managerRank(name: PackageManagerName): number {
+  const index = PACKAGE_MANAGER_ORDER.indexOf(name);
+  return index === -1 ? PACKAGE_MANAGER_ORDER.length : index;
+}
+
+function compare(left: string, right: string): number {
+  if (left < right) return -1;
+  return left > right ? 1 : 0;
+}

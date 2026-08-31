@@ -16,6 +16,15 @@ export interface GlobalOptions {
   failOn: Severity;
 }
 
+export interface StackOptions {
+  root: string;
+  format: OutputFormat;
+  output?: string;
+  color: ColorMode;
+  /** Repeatable root-relative ignore globs, in command-line order. */
+  ignore: string[];
+}
+
 function choice(
   flags: string,
   description: string,
@@ -25,26 +34,48 @@ function choice(
   return new Option(flags, description).choices(choices).default(fallback);
 }
 
-/**
- * Registers the stage 1 global options on a command. They are added to the
- * root program and to every subcommand so both `rvt --root x check` and
- * `rvt check --root x` parse, as the CLI spec allows global options before or
- * after the command name.
- */
-export function addGlobalOptions(command: Command): Command {
+/** Registers the options every reporting command shares: where to read, how to print. */
+export function addReportOptions(command: Command): Command {
   return command
     .addOption(new Option("-r, --root <dir>", "project root").default(process.cwd()))
     .addOption(choice("-f, --format <fmt>", "output format", FORMATS, "terminal"))
     .addOption(new Option("-o, --output <file>", "write the formatted report to a file"))
-    .addOption(choice("--color <mode>", "color mode", COLOR_MODES, "auto"))
-    .addOption(
-      choice(
-        "--fail-on <severity>",
-        "lowest severity that blocks the run",
-        SEVERITY_ORDER,
-        DEFAULT_FAIL_ON,
-      ),
-    );
+    .addOption(choice("--color <mode>", "color mode", COLOR_MODES, "auto"));
+}
+
+/** Registers `--fail-on`, which only `rvt check` acts on. */
+export function addFailOnOption(command: Command): Command {
+  return command.addOption(
+    choice(
+      "--fail-on <severity>",
+      "lowest severity that blocks the run",
+      SEVERITY_ORDER,
+      DEFAULT_FAIL_ON,
+    ),
+  );
+}
+
+/** Registers the repeatable `--ignore <glob>` used by stack discovery. */
+export function addIgnoreOption(command: Command): Command {
+  return command.addOption(
+    new Option("--ignore <glob>", "ignore matching root-relative paths (repeatable)")
+      .argParser((value: string, previous: string[]) => [...previous, value])
+      .default([]),
+  );
+}
+
+/**
+ * Registers the global options on a command. They are added to the root program
+ * and to every subcommand so both `rvt --root x check` and `rvt check --root x`
+ * parse, as the CLI spec allows global options before or after the command name.
+ */
+export function addGlobalOptions(command: Command): Command {
+  return addFailOnOption(addReportOptions(command));
+}
+
+/** Registers what `rvt stack` accepts: the shared report options plus `--ignore`. */
+export function addStackOptions(command: Command): Command {
+  return addIgnoreOption(addReportOptions(command));
 }
 
 /**
@@ -60,6 +91,18 @@ export function resolveGlobalOptions(command: Command): GlobalOptions {
     format: resolveOption<OutputFormat>(command, "format"),
     color: resolveOption<ColorMode>(command, "color"),
     failOn: resolveOption<Severity>(command, "failOn"),
+  };
+  const output = resolveOption<string | undefined>(command, "output");
+  return output === undefined ? resolved : { ...resolved, output };
+}
+
+/** Reads the effective stack options; repeated `--ignore` values keep their order. */
+export function resolveStackOptions(command: Command): StackOptions {
+  const resolved = {
+    root: resolveOption<string>(command, "root"),
+    format: resolveOption<OutputFormat>(command, "format"),
+    color: resolveOption<ColorMode>(command, "color"),
+    ignore: resolveOption<string[]>(command, "ignore"),
   };
   const output = resolveOption<string | undefined>(command, "output");
   return output === undefined ? resolved : { ...resolved, output };

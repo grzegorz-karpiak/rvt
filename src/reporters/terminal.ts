@@ -238,7 +238,7 @@ function createReportColors(enabled: boolean): ReportColors {
  * Removes C0/C1 control characters (except tab and newline) so project data
  * cannot inject terminal escapes into the report.
  */
-function sanitize(text: string): string {
+export function sanitize(text: string): string {
   let result = "";
   for (const character of text) {
     const code = character.codePointAt(0) ?? 0;

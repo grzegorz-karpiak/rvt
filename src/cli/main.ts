@@ -1,14 +1,25 @@
 import { createRequire } from "node:module";
 import { Command, CommanderError } from "commander";
 import { type CheckOptions, runCheck } from "./commands/check.js";
+import { type StackCommandOptions, runStack } from "./commands/stack.js";
 import { EXIT_INCOMPLETE, EXIT_OK } from "./exit.js";
-import { addGlobalOptions, resolveGlobalOptions } from "./options.js";
+import {
+  addGlobalOptions,
+  addStackOptions,
+  resolveGlobalOptions,
+  resolveStackOptions,
+} from "./options.js";
 import { resolveColor } from "./output.js";
 
 const require = createRequire(import.meta.url);
 const { version } = require("../../package.json") as { version: string };
 
-function buildProgram(onCheck: (command: Command) => Promise<void>): Command {
+interface CommandHandlers {
+  onCheck(command: Command): Promise<void>;
+  onStack(command: Command): Promise<void>;
+}
+
+function buildProgram(handlers: CommandHandlers): Command {
   const program = new Command()
     .name("rvt")
     .description("Deterministic verification for agent-driven development.")
@@ -20,7 +31,12 @@ function buildProgram(onCheck: (command: Command) => Promise<void>): Command {
   addGlobalOptions(
     program.command("check").description("detect the current stack and run selected checks"),
   ).action(async (_options: unknown, command: Command) => {
-    await onCheck(command);
+    await handlers.onCheck(command);
+  });
+  addStackOptions(
+    program.command("stack").description("inspect the detected stack with evidence"),
+  ).action(async (_options: unknown, command: Command) => {
+    await handlers.onStack(command);
   });
 
   return program;
@@ -35,14 +51,28 @@ function checkOptions(command: Command): CheckOptions {
   };
 }
 
+function stackOptions(command: Command): StackCommandOptions {
+  const options = resolveStackOptions(command);
+  return {
+    ...options,
+    color: resolveColor(options.color, { isTTY: process.stdout.isTTY, env: process.env }),
+    rvtVersion: version,
+  };
+}
+
 /**
  * Runs the CLI. Returns the process exit code instead of calling
  * `process.exit()` so it stays testable and `bin/rvt.js` owns the exit.
  */
 export async function main(argv: string[]): Promise<number> {
   let exitCode = EXIT_OK;
-  const program = buildProgram(async (command) => {
-    exitCode = await runCheck(checkOptions(command));
+  const program = buildProgram({
+    async onCheck(command) {
+      exitCode = await runCheck(checkOptions(command));
+    },
+    async onStack(command) {
+      exitCode = await runStack(stackOptions(command));
+    },
   });
 
   // `rvt` with no command prints help but is not a success (CLI spec).

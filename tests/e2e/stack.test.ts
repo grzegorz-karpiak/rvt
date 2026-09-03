@@ -88,6 +88,20 @@ describe("rvt stack", () => {
     expect(stack.infrastructure.dockerfiles).toContain("Dockerfile");
   });
 
+  it("feeds the richer stack into rvt check", async () => {
+    const result = await run(["check", "--root", monorepo, "--format", "json"]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toBe("");
+
+    const envelope = JSON.parse(result.stdout) as { stack: StackModel };
+    expect(envelope.stack.applications.map((application) => application.id)).toEqual([
+      "apps/api",
+      "apps/web",
+    ]);
+    expect(envelope.stack.workspaces.map((workspace) => workspace.id)).toContain("packages/shared");
+    expect(envelope.stack.infrastructure.githubWorkflows).toContain(".github/workflows/ci.yml");
+  });
+
   it("is deterministic and ignores node_modules by default", async () => {
     const plain = await run(["stack", "--root", monorepo, "--format", "json"]);
     const explicit = await run([
@@ -104,15 +118,7 @@ describe("rvt stack", () => {
   });
 
   it("prunes directories named by --ignore", async () => {
-    const result = await run([
-      "stack",
-      "--root",
-      monorepo,
-      "--format",
-      "json",
-      "--ignore",
-      "apps",
-    ]);
+    const result = await run(["stack", "--root", monorepo, "--format", "json", "--ignore", "apps"]);
     expect(result.exitCode).toBe(0);
 
     const stack = parseStack(result.stdout);
@@ -148,13 +154,7 @@ describe("rvt stack", () => {
     ["fastify-service", "fastify", "package.json"],
     ["express-service", "express", "package.json"],
   ])("detects %s with evidence from %s", async (fixture, framework, evidencePath) => {
-    const result = await run([
-      "stack",
-      "--root",
-      path.join(fixtures, fixture),
-      "--format",
-      "json",
-    ]);
+    const result = await run(["stack", "--root", path.join(fixtures, fixture), "--format", "json"]);
     expect(result.exitCode).toBe(0);
 
     const stack = parseStack(result.stdout);

@@ -3,10 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  discoverWorkspaces,
-  parsePnpmWorkspaceYaml,
-} from "../../src/core/stack/workspaces.js";
+import { discoverWorkspaces, parsePnpmWorkspaceYaml } from "../../src/core/stack/workspaces.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const monorepo = path.join(repoRoot, "fixtures", "monorepo-pnpm");

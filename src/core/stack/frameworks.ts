@@ -108,7 +108,9 @@ export async function detectApplications(
   return { workspaces: refined, applications, ambiguity };
 }
 
-function detectRuntime(names: readonly FrameworkName[]):
+function detectRuntime(
+  names: readonly FrameworkName[],
+):
   | { kind: "resolved"; value: ApplicationNode["runtime"] }
   | { kind: "ambiguous"; value: "unknown"; ambiguity: StackAmbiguity } {
   const runtimes = new Set(
@@ -126,7 +128,10 @@ function detectRuntime(names: readonly FrameworkName[]):
     value: "unknown",
     ambiguity: {
       kind: "framework-runtime",
-      message: `Frameworks with different runtimes: ${[...runtimes].filter((item) => item !== undefined).sort().join(", ")}.`,
+      message: `Frameworks with different runtimes: ${[...runtimes]
+        .filter((item) => item !== undefined)
+        .sort()
+        .join(", ")}.`,
       candidates: names.filter((name) => {
         const runtime = FRAMEWORK_SIGNALS.find((signal) => signal.name === name)?.runtime;
         return runtime !== undefined;
@@ -147,14 +152,20 @@ async function detectFrameworks(
       const manifestPath = relativeJoin(workspacePath, "package.json");
       for (const dependency of signal.dependencies) {
         if (declaresDependency(manifest, dependency)) {
-          evidence.push(createEvidence("manifest-dependency", manifestPath, `${dependency} dependency`));
+          evidence.push(
+            createEvidence("manifest-dependency", manifestPath, `${dependency} dependency`),
+          );
         }
       }
     }
     for (const configFile of signal.configFiles) {
       if (await isFile(path.join(root, workspacePath, configFile))) {
         evidence.push(
-          createEvidence("config-file", relativeJoin(workspacePath, configFile), `${signal.name} configuration`),
+          createEvidence(
+            "config-file",
+            relativeJoin(workspacePath, configFile),
+            `${signal.name} configuration`,
+          ),
         );
       }
     }

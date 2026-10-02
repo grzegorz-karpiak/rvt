@@ -58,10 +58,7 @@ describe("detectApplications on framework fixtures", () => {
     expect(namesOf(application)).toEqual(["next", "react"]);
     expect(application?.runtime).toBe("browser");
     expect(evidencePaths(application)).toEqual(
-      expect.arrayContaining([
-        "next.config.mjs:config-file",
-        "package.json:manifest-dependency",
-      ]),
+      expect.arrayContaining(["next.config.mjs:config-file", "package.json:manifest-dependency"]),
     );
     expect(detection.ambiguity).toEqual([]);
   });

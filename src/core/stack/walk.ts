@@ -37,8 +37,7 @@ export async function walk(root: string, options: WalkOptions = {}): Promise<Wal
 
     const directories: Array<{ absolute: string; relative: string }> = [];
     for (const dirent of dirents) {
-      const relative =
-        current.relative === "" ? dirent.name : `${current.relative}/${dirent.name}`;
+      const relative = current.relative === "" ? dirent.name : `${current.relative}/${dirent.name}`;
       if (dirent.isSymbolicLink()) {
         // Never follow links: they can point outside the root.
         continue;

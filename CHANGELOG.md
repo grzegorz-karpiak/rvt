@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `rvt stack` with terminal and JSON output, repeatable `--ignore`, `--output`
+  and `--color`; the same richer `StackModel` is embedded in `rvt check` JSON.
+- Workspace discovery for npm, pnpm, Yarn and Bun layouts, backed by a
+  deterministic pruned walker and a shared ignore policy.
+- Framework/application detection for Next.js, React, NestJS, Vue, Vite,
+  Fastify and Express, with evidence and explicit ambiguity records.
+- Dockerfile, Compose and GitHub Actions workflow discovery.
+- `docs/stack-detection.md` documenting signals, the ignore policy, ambiguity
+  rules and current limitations.
+
 ## [0.1.0] - 2026-08-14
 
 First usable check.

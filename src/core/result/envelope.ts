@@ -1,6 +1,7 @@
 import { Type, type Static } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import { StackModelSchema } from "../stack/model.js";
+import { OVERALL_STATUS_EXIT_CODES, REASON_REQUIRED_STATUSES } from "./status.js";
 import {
   CheckExecutionSchema,
   FindingSchema,
@@ -10,7 +11,6 @@ import {
   type CheckExecution,
   type CheckStatus,
   type Finding,
-  type OverallStatus,
   type Severity,
   type Summary,
 } from "./types.js";
@@ -81,25 +81,6 @@ export const ResultEnvelopeSchema = Type.Object(
 export type ResultEnvelope = Static<typeof ResultEnvelopeSchema>;
 
 export const DEFAULT_FAIL_ON: Severity = "high";
-
-const OVERALL_STATUS_EXIT_CODES: Record<OverallStatus, ExitCode> = {
-  passed: 0,
-  passed_with_warnings: 0,
-  blocked: 1,
-  incomplete: 2,
-  error: 2,
-};
-
-/** Statuses that mean the check did not produce a trustworthy answer. */
-const NON_SUCCESS_STATUSES: ReadonlySet<CheckStatus> = new Set(["skipped", "unavailable", "error"]);
-
-/** Statuses that must explain themselves (`not_applicable` records why it does not apply). */
-const REASON_REQUIRED_STATUSES: ReadonlySet<CheckStatus> = new Set([
-  "skipped",
-  "not_applicable",
-  "unavailable",
-  "error",
-]);
 
 /**
  * Derives the summary counts from the executed checks and findings. Reporters,
@@ -200,13 +181,33 @@ export function validateResultEnvelope(
   }
 
   if (envelope.run.status === "passed") {
-    const nonSuccess = envelope.checks.filter((check) => NON_SUCCESS_STATUSES.has(check.status));
-    if (nonSuccess.length > 0) {
+    if (envelope.findings.length > 0) {
       violations.push({
         path: "/run/status",
-        message: `"passed" cannot summarize ${nonSuccess.length} check(s) that did not run successfully`,
+        message: '"passed" cannot carry findings',
       });
     }
+    const notClean = envelope.checks.filter(
+      (check) => check.status !== "passed" && check.status !== "not_applicable",
+    );
+    if (notClean.length > 0) {
+      violations.push({
+        path: "/run/status",
+        message: `"passed" cannot summarize ${notClean.length} check(s) that are not passed or not applicable`,
+      });
+    }
+  }
+
+  if (
+    envelope.run.status === "blocked" &&
+    !envelope.findings.some((finding) =>
+      isBlockingSeverity(finding.severity, options.failOn ?? DEFAULT_FAIL_ON),
+    )
+  ) {
+    violations.push({
+      path: "/run/status",
+      message: '"blocked" requires at least one finding at or above the blocking threshold',
+    });
   }
 
   violations.push(

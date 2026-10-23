@@ -1,6 +1,8 @@
 import { listRules } from "../../core/registry/registry.js";
 import { assembleReport, type RuleRun } from "../../core/report/assemble.js";
+import type { ProfileName } from "../../core/result/envelope.js";
 import type { Severity } from "../../core/result/types.js";
+import { type Selection, selectRules, UnknownRuleError } from "../../core/scheduler/select.js";
 import { detectStack } from "../../core/stack/detect.js";
 import { renderJson } from "../../reporters/json.js";
 import { renderTerminal } from "../../reporters/terminal.js";
@@ -15,6 +17,9 @@ export interface CheckOptions {
   /** Already resolved from `--color`; ignored by the JSON reporter. */
   color: boolean;
   failOn: Severity;
+  profile: ProfileName;
+  /** Repeatable `--rule` ids; empty means every rule in the profile. */
+  rules: string[];
   /** Injected by the CLI entry so this module never reads package.json. */
   rvtVersion: string;
 }
@@ -42,6 +47,25 @@ export async function runCheck(
     return EXIT_INCOMPLETE;
   }
 
+  // Resolve the selection before touching the project: an unknown --rule id is
+  // a usage error, not a verification result.
+  let selection: Selection;
+  try {
+    selection = selectRules({
+      rules: listRules(),
+      profile: options.profile,
+      only: options.rules,
+    });
+  } catch (error) {
+    if (error instanceof UnknownRuleError) {
+      streams.stderr.write(
+        `rvt check: unknown rule "${error.ruleId}"\nKnown rules: ${error.known.join(", ")}\n`,
+      );
+      return EXIT_INCOMPLETE;
+    }
+    throw error;
+  }
+
   const detection = await detectStack(options.root);
   if (!detection.ok) {
     streams.stderr.write(`rvt check: ${detection.message}\n${detection.hint}\n`);
@@ -52,7 +76,7 @@ export async function runCheck(
   const startedAt = new Date().toISOString();
   const startMs = performance.now();
   const runs: RuleRun[] = [];
-  for (const rule of listRules()) {
+  for (const rule of selection.selected) {
     const ruleStartMs = performance.now();
     try {
       const outcome = await rule.run({ root: stack.root, stack });
@@ -70,6 +94,8 @@ export async function runCheck(
     runs,
     startedAt,
     durationMs: elapsedMs(startMs),
+    profile: selection.profile,
+    skipped: selection.skipped,
     failOn: options.failOn,
   });
 

@@ -1,0 +1,105 @@
+import type { RuleDefinition } from "../registry/types.js";
+import type { ProfileName } from "../result/envelope.js";
+import type { Origin } from "../result/types.js";
+
+/**
+ * What each profile may run (D-104): `quick` is built-ins only, `ci` adds
+ * tools and CI custom checks, `release` adds release custom checks on top.
+ * The registry holds built-ins only until stages 5 and 9, so membership is
+ * modelled here as data.
+ */
+export interface ProfileCapabilities {
+  tools: boolean;
+  custom: "none" | "ci" | "release";
+}
+
+export const PROFILE_CAPABILITIES: Record<ProfileName, ProfileCapabilities> = {
+  quick: { tools: false, custom: "none" },
+  ci: { tools: true, custom: "ci" },
+  release: { tools: true, custom: "release" },
+};
+
+/**
+ * Every registry rule is a built-in today. When tool and custom checks arrive
+ * (stages 5 and 9), `RuleDefinition` gains an origin and this constant becomes
+ * a lookup on the rule.
+ */
+const REGISTRY_ORIGIN: Origin = "builtin";
+
+/** True when `profile` runs a check of this origin. */
+export function profileIncludes(profile: ProfileName, origin: Origin): boolean {
+  const capabilities = PROFILE_CAPABILITIES[profile];
+  if (origin === "builtin") {
+    return true;
+  }
+  if (origin === "tool") {
+    return capabilities.tools;
+  }
+  return capabilities.custom !== "none";
+}
+
+/** A rule excluded from the run; the report shows it as `skipped` with a reason. */
+export interface SkippedRule {
+  rule: RuleDefinition;
+  reason: string;
+}
+
+export interface Selection {
+  profile: ProfileName;
+  selected: RuleDefinition[];
+  skipped: SkippedRule[];
+}
+
+export interface SelectRulesInput {
+  rules: readonly RuleDefinition[];
+  profile: ProfileName;
+  /** Repeatable `--rule` ids; empty or absent means no filter. */
+  only?: readonly string[];
+}
+
+/** Raised when `--rule` names an id the registry does not know. */
+export class UnknownRuleError extends Error {
+  readonly ruleId: string;
+  readonly known: readonly string[];
+
+  constructor(ruleId: string, known: readonly string[]) {
+    super(`unknown rule "${ruleId}"`);
+    this.name = "UnknownRuleError";
+    this.ruleId = ruleId;
+    this.known = known;
+  }
+}
+
+/**
+ * Splits the registry into the rules to run and the rules excluded by the
+ * profile or `--rule`. Nothing is dropped: every excluded rule carries a
+ * deterministic reason for the report, in registry order.
+ */
+export function selectRules(input: SelectRulesInput): Selection {
+  const only = input.only ?? [];
+  const wanted = only.length > 0 ? new Set(only) : undefined;
+  if (wanted !== undefined) {
+    for (const id of wanted) {
+      if (!input.rules.some((rule) => rule.id === id)) {
+        throw new UnknownRuleError(
+          id,
+          input.rules.map((rule) => rule.id),
+        );
+      }
+    }
+  }
+
+  const selected: RuleDefinition[] = [];
+  const skipped: SkippedRule[] = [];
+  for (const rule of input.rules) {
+    if (!profileIncludes(input.profile, REGISTRY_ORIGIN)) {
+      skipped.push({ rule, reason: `not included in profile "${input.profile}"` });
+    } else if (wanted !== undefined && !wanted.has(rule.id)) {
+      skipped.push({ rule, reason: "not selected by --rule" });
+    } else {
+      selected.push(rule);
+    }
+  }
+
+  return { profile: input.profile, selected, skipped };
+}

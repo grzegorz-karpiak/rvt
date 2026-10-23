@@ -1,5 +1,5 @@
 import { type Command, Option } from "commander";
-import { DEFAULT_FAIL_ON } from "../core/result/envelope.js";
+import { DEFAULT_FAIL_ON, PROFILE_NAMES, type ProfileName } from "../core/result/envelope.js";
 import { SEVERITY_ORDER, type Severity } from "../core/result/types.js";
 
 export const FORMATS = ["terminal", "json", "sarif"] as const;
@@ -14,6 +14,9 @@ export interface GlobalOptions {
   output?: string;
   color: ColorMode;
   failOn: Severity;
+  profile: ProfileName;
+  /** Repeatable `--rule` ids, in command-line order. */
+  rules: string[];
 }
 
 export interface StackOptions {
@@ -55,6 +58,20 @@ export function addFailOnOption(command: Command): Command {
   );
 }
 
+/** Registers `--profile`, which only `rvt check` acts on. */
+export function addProfileOption(command: Command): Command {
+  return command.addOption(choice("--profile <name>", "check profile", PROFILE_NAMES, "quick"));
+}
+
+/** Registers the repeatable `--rule <id>` filter used by `rvt check`. */
+export function addRuleOption(command: Command): Command {
+  return command.addOption(
+    new Option("--rule <id>", "run only the given rule (repeatable)")
+      .argParser((value: string, previous: string[]) => [...previous, value])
+      .default([]),
+  );
+}
+
 /** Registers the repeatable `--ignore <glob>` used by stack discovery. */
 export function addIgnoreOption(command: Command): Command {
   return command.addOption(
@@ -70,7 +87,7 @@ export function addIgnoreOption(command: Command): Command {
  * parse, as the CLI spec allows global options before or after the command name.
  */
 export function addGlobalOptions(command: Command): Command {
-  return addFailOnOption(addReportOptions(command));
+  return addRuleOption(addProfileOption(addFailOnOption(addReportOptions(command))));
 }
 
 /** Registers what `rvt stack` accepts: the shared report options plus `--ignore`. */
@@ -91,6 +108,8 @@ export function resolveGlobalOptions(command: Command): GlobalOptions {
     format: resolveOption<OutputFormat>(command, "format"),
     color: resolveOption<ColorMode>(command, "color"),
     failOn: resolveOption<Severity>(command, "failOn"),
+    profile: resolveOption<ProfileName>(command, "profile"),
+    rules: resolveOption<string[]>(command, "rule"),
   };
   const output = resolveOption<string | undefined>(command, "output");
   return output === undefined ? resolved : { ...resolved, output };

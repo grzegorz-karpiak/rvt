@@ -9,6 +9,7 @@ import {
 } from "../result/envelope.js";
 import { sortChecks, sortFindings } from "../result/sort.js";
 import type { CheckExecution, Finding, Severity } from "../result/types.js";
+import type { SkippedRule } from "../scheduler/select.js";
 import type { StackModel } from "../stack/model.js";
 
 export interface RuleRun {
@@ -24,6 +25,8 @@ export interface AssembleInput {
   stack: StackModel;
   /** Rule outcomes; check order is enforced by the registry, not by this array. */
   runs: readonly RuleRun[];
+  /** Rules excluded by the profile or `--rule`; rendered as skipped executions. */
+  skipped?: readonly SkippedRule[];
   /** ISO 8601, supplied by the caller so assembly stays deterministic. */
   startedAt: string;
   durationMs: number;
@@ -38,7 +41,11 @@ export interface AssembleInput {
  */
 export function assembleReport(input: AssembleInput): ResultEnvelope {
   const order = listRules().map((rule) => builtinCheckId(rule.id));
-  const checks = sortChecks(input.runs.map(toCheckExecution), order);
+  const executions = [
+    ...input.runs.map(toCheckExecution),
+    ...(input.skipped ?? []).map(toSkippedExecution),
+  ];
+  const checks = sortChecks(executions, order);
   const findings = sortFindings(checks.flatMap((check) => check.findings));
   const policy = evaluatePolicy(checks, findings, input.failOn ?? DEFAULT_FAIL_ON);
 
@@ -63,6 +70,18 @@ export function assembleReport(input: AssembleInput): ResultEnvelope {
 
 function builtinCheckId(ruleId: string): string {
   return `builtin:${ruleId}`;
+}
+
+function toSkippedExecution({ rule, reason }: SkippedRule): CheckExecution {
+  return {
+    checkId: builtinCheckId(rule.id),
+    kind: "builtin",
+    status: "skipped",
+    scope: { type: "repository" },
+    reason,
+    findings: [],
+    durationMs: 0,
+  };
 }
 
 function toCheckExecution(run: RuleRun): CheckExecution {

@@ -154,7 +154,7 @@ describe("renderTerminal", () => {
 
     expect(output).toBe(
       [
-        "RVT 0.1.0-test  profile=quick  project=example (pnpm)",
+        "RVT 0.1.0-test  profile=quick  fail-on=high  project=example (pnpm)",
         "Stack: JavaScript, TypeScript",
         "",
         "Checks: 1 passed",
@@ -171,7 +171,7 @@ describe("renderTerminal", () => {
 
     expect(output).toBe(
       [
-        "RVT 0.1.0-test  profile=quick  project=example (pnpm)",
+        "RVT 0.1.0-test  profile=quick  fail-on=high  project=example (pnpm)",
         "Stack: JavaScript, TypeScript",
         "",
         "Checks: 1 failed, 1 unavailable",
@@ -211,7 +211,7 @@ describe("renderTerminal", () => {
 
     expect(output).toBe(
       [
-        "RVT 0.1.0-test  profile=quick  project=example (pnpm)",
+        "RVT 0.1.0-test  profile=quick  fail-on=high  project=example (pnpm)",
         "Stack: JavaScript, TypeScript",
         "",
         "Checks: 1 passed, 1 skipped, 1 not applicable",

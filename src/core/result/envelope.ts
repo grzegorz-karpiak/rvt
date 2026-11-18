@@ -6,6 +6,7 @@ import {
   CheckExecutionSchema,
   FindingSchema,
   OverallStatusSchema,
+  SeveritySchema,
   SummarySchema,
   isBlockingSeverity,
   type CheckExecution,
@@ -37,6 +38,8 @@ export type ExitCode = Static<typeof ExitCodeSchema>;
 export const RunInfoSchema = Type.Object(
   {
     profile: ProfileNameSchema,
+    /** Effective blocking threshold; absent in stage-1 envelopes. */
+    failOn: Type.Optional(SeveritySchema),
     /** Absolute, normalized path. */
     root: Type.String({ minLength: 1 }),
     /** ISO 8601; volatile, excluded from determinism comparisons. */
@@ -130,7 +133,7 @@ export interface ContractViolation {
 }
 
 export interface ValidateOptions {
-  /** Effective blocking threshold; defaults to the stage 1 policy default. */
+  /** Overrides the envelope's recorded threshold; defaults to the run's `failOn`, then the policy default. */
   failOn?: Severity;
 }
 
@@ -172,6 +175,7 @@ export function validateResultEnvelope(
     }
   });
 
+  const failOn = options.failOn ?? envelope.run.failOn ?? DEFAULT_FAIL_ON;
   const expectedExitCode = OVERALL_STATUS_EXIT_CODES[envelope.run.status];
   if (envelope.run.exitCode !== expectedExitCode) {
     violations.push({
@@ -200,9 +204,7 @@ export function validateResultEnvelope(
 
   if (
     envelope.run.status === "blocked" &&
-    !envelope.findings.some((finding) =>
-      isBlockingSeverity(finding.severity, options.failOn ?? DEFAULT_FAIL_ON),
-    )
+    !envelope.findings.some((finding) => isBlockingSeverity(finding.severity, failOn))
   ) {
     violations.push({
       path: "/run/status",
@@ -211,10 +213,7 @@ export function validateResultEnvelope(
   }
 
   violations.push(
-    ...summaryViolations(
-      summarize(envelope.checks, envelope.findings, options.failOn),
-      envelope.summary,
-    ),
+    ...summaryViolations(summarize(envelope.checks, envelope.findings, failOn), envelope.summary),
   );
 
   return violations;

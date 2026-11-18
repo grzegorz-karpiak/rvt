@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RuleDefinition } from "../../src/core/registry/types.js";
 import { assembleReport } from "../../src/core/report/assemble.js";
-import { PROFILE_NAMES } from "../../src/core/result/envelope.js";
+import { PROFILE_NAMES, validateResultEnvelope } from "../../src/core/result/envelope.js";
 import {
   PROFILE_CAPABILITIES,
   selectRules,
@@ -154,5 +154,25 @@ describe("assembleReport with a selection", () => {
     // A filtered run verifies less than everything, so it never claims a full pass.
     expect(envelope.run.status).toBe("passed_with_warnings");
     expect(envelope.run.exitCode).toBe(0);
+  });
+
+  it("records the effective fail-on threshold so the report validates itself", () => {
+    const selected = RULES[0];
+    if (selected === undefined) {
+      throw new Error("RULES must not be empty");
+    }
+
+    const envelope = assembleReport({
+      rvtVersion: "0.1.0-test",
+      root: "/repo",
+      stack,
+      runs: [{ rule: selected, outcome: { findings: [] }, durationMs: 1 }],
+      failOn: "medium",
+      startedAt: "2026-12-16T09:00:00.000Z",
+      durationMs: 3,
+    });
+
+    expect(envelope.run.failOn).toBe("medium");
+    expect(validateResultEnvelope(envelope)).toEqual([]);
   });
 });

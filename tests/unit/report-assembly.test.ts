@@ -95,6 +95,7 @@ describe("assembleReport", () => {
     expect(envelope.findings).toEqual([]);
     expect(envelope.run).toEqual({
       profile: "quick",
+      failOn: "high",
       root: "/repo",
       startedAt: "2026-12-16T09:00:00.000Z",
       durationMs: 7,

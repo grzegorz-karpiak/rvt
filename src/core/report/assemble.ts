@@ -54,6 +54,7 @@ export function assembleReport(input: AssembleInput): ResultEnvelope {
     rvtVersion: input.rvtVersion,
     run: {
       profile: input.profile ?? "quick",
+      failOn: input.failOn ?? DEFAULT_FAIL_ON,
       root: input.root,
       startedAt: input.startedAt,
       durationMs: input.durationMs,

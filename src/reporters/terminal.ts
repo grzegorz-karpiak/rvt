@@ -1,6 +1,6 @@
 import path from "node:path";
 import { createColors } from "picocolors";
-import type { ResultEnvelope } from "../core/result/envelope.js";
+import { DEFAULT_FAIL_ON, type ResultEnvelope } from "../core/result/envelope.js";
 import type {
   CheckExecution,
   CheckStatus,
@@ -115,7 +115,8 @@ function renderHeader(envelope: ResultEnvelope, colors: ReportColors): string {
   const managers = envelope.stack.packageManagers.map((manager) => manager.name).join(", ");
   const project = sanitize(projectName(envelope.stack));
   const suffix = managers === "" ? "" : ` (${managers})`;
-  const header = `RVT ${sanitize(envelope.rvtVersion)}  profile=${envelope.run.profile}  project=${project}${suffix}`;
+  const failOn = envelope.run.failOn ?? DEFAULT_FAIL_ON;
+  const header = `RVT ${sanitize(envelope.rvtVersion)}  profile=${envelope.run.profile}  fail-on=${failOn}  project=${project}${suffix}`;
 
   return `${colors.bold(header)}\nStack: ${stackSummary(envelope.stack)}`;
 }

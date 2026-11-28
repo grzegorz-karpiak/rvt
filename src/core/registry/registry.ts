@@ -1,5 +1,5 @@
 import { pkg001ManifestRule } from "../../checks/package/pkg-001-manifest.js";
-import type { RuleDefinition } from "./types.js";
+import type { RuleDefinition, RuleDetail, RuleSummary } from "./types.js";
 
 /** Registry order is the report order, then finding id. */
 export const BUILTIN_RULES: readonly RuleDefinition[] = [pkg001ManifestRule];
@@ -10,4 +10,38 @@ export function listRules(): readonly RuleDefinition[] {
 
 export function getRule(id: string): RuleDefinition | undefined {
   return BUILTIN_RULES.find((rule) => rule.id === id);
+}
+
+function toRuleSummary(rule: RuleDefinition): RuleSummary {
+  return {
+    id: rule.id,
+    title: rule.title,
+    category: rule.category,
+    defaultSeverity: rule.defaultSeverity,
+    applicability: rule.applicability,
+    status: rule.status,
+    since: rule.since,
+    documentationPath: rule.documentationPath,
+  };
+}
+
+function toRuleDetail(rule: RuleDefinition): RuleDetail {
+  return {
+    ...toRuleSummary(rule),
+    description: rule.description,
+    rationale: rule.rationale,
+    detection: rule.detection,
+    limitations: rule.limitations,
+  };
+}
+
+/** Every rule as the `rvt rules list` document, in registry order. */
+export function listRuleSummaries(): RuleSummary[] {
+  return BUILTIN_RULES.map(toRuleSummary);
+}
+
+/** One rule as the `rvt rules show` document, or `undefined` for an unknown id. */
+export function getRuleDetail(id: string): RuleDetail | undefined {
+  const rule = getRule(id);
+  return rule === undefined ? undefined : toRuleDetail(rule);
 }

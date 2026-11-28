@@ -28,6 +28,13 @@ export interface StackOptions {
   ignore: string[];
 }
 
+/** `rvt rules` reads the static registry, so it has no root or check options. */
+export interface RulesOptions {
+  format: OutputFormat;
+  output?: string;
+  color: ColorMode;
+}
+
 function choice(
   flags: string,
   description: string,
@@ -95,6 +102,14 @@ export function addStackOptions(command: Command): Command {
   return addIgnoreOption(addReportOptions(command));
 }
 
+/** Registers what `rvt rules` accepts: how to print, not where to read. */
+export function addRulesOptions(command: Command): Command {
+  return command
+    .addOption(choice("-f, --format <fmt>", "output format", FORMATS, "terminal"))
+    .addOption(new Option("-o, --output <file>", "write the formatted report to a file"))
+    .addOption(choice("--color <mode>", "color mode", COLOR_MODES, "auto"));
+}
+
 /**
  * Reads the effective global options for a subcommand. The same options exist
  * on the root program and on the leaf command, and commander's
@@ -122,6 +137,16 @@ export function resolveStackOptions(command: Command): StackOptions {
     format: resolveOption<OutputFormat>(command, "format"),
     color: resolveOption<ColorMode>(command, "color"),
     ignore: resolveOption<string[]>(command, "ignore"),
+  };
+  const output = resolveOption<string | undefined>(command, "output");
+  return output === undefined ? resolved : { ...resolved, output };
+}
+
+/** Reads the effective rules options; root-level `--format`/`--color` still apply. */
+export function resolveRulesOptions(command: Command): RulesOptions {
+  const resolved = {
+    format: resolveOption<OutputFormat>(command, "format"),
+    color: resolveOption<ColorMode>(command, "color"),
   };
   const output = resolveOption<string | undefined>(command, "output");
   return output === undefined ? resolved : { ...resolved, output };

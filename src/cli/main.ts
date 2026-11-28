@@ -1,12 +1,15 @@
 import { createRequire } from "node:module";
 import { Command, CommanderError } from "commander";
 import { type CheckOptions, runCheck } from "./commands/check.js";
+import { type RulesCommandOptions, runRulesList, runRulesShow } from "./commands/rules.js";
 import { type StackCommandOptions, runStack } from "./commands/stack.js";
 import { EXIT_INCOMPLETE, EXIT_OK } from "./exit.js";
 import {
   addGlobalOptions,
+  addRulesOptions,
   addStackOptions,
   resolveGlobalOptions,
+  resolveRulesOptions,
   resolveStackOptions,
 } from "./options.js";
 import { resolveColor } from "./output.js";
@@ -17,6 +20,8 @@ const { version } = require("../../package.json") as { version: string };
 interface CommandHandlers {
   onCheck(command: Command): Promise<void>;
   onStack(command: Command): Promise<void>;
+  onRulesList(command: Command): Promise<void>;
+  onRulesShow(id: string, command: Command): Promise<void>;
 }
 
 function buildProgram(handlers: CommandHandlers): Command {
@@ -37,6 +42,18 @@ function buildProgram(handlers: CommandHandlers): Command {
     program.command("stack").description("inspect the detected stack with evidence"),
   ).action(async (_options: unknown, command: Command) => {
     await handlers.onStack(command);
+  });
+
+  const rules = program.command("rules").description("inspect the registered verification rules");
+  addRulesOptions(rules.command("list").description("list registered rules")).action(
+    async (_options: unknown, command: Command) => {
+      await handlers.onRulesList(command);
+    },
+  );
+  addRulesOptions(
+    rules.command("show <id>").description("show one rule's metadata and documentation"),
+  ).action(async (id: string, _options: unknown, command: Command) => {
+    await handlers.onRulesShow(id, command);
   });
 
   return program;
@@ -60,6 +77,15 @@ function stackOptions(command: Command): StackCommandOptions {
   };
 }
 
+function rulesOptions(command: Command): RulesCommandOptions {
+  const options = resolveRulesOptions(command);
+  return {
+    ...options,
+    color: resolveColor(options.color, { isTTY: process.stdout.isTTY, env: process.env }),
+    rvtVersion: version,
+  };
+}
+
 /**
  * Runs the CLI. Returns the process exit code instead of calling
  * `process.exit()` so it stays testable and `bin/rvt.js` owns the exit.
@@ -72,6 +98,12 @@ export async function main(argv: string[]): Promise<number> {
     },
     async onStack(command) {
       exitCode = await runStack(stackOptions(command));
+    },
+    async onRulesList(command) {
+      exitCode = await runRulesList(rulesOptions(command));
+    },
+    async onRulesShow(id, command) {
+      exitCode = await runRulesShow(id, rulesOptions(command));
     },
   });
 

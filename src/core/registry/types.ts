@@ -40,3 +40,26 @@ export interface RuleDefinition {
   status: "active" | "deprecated";
   run(context: RuleContext): Promise<RuleOutcome>;
 }
+
+/**
+ * The serializable metadata document of `rvt rules list`. `run` is a function
+ * and never part of the document; property order is the JSON contract.
+ */
+export interface RuleSummary {
+  id: string;
+  title: string;
+  category: string;
+  defaultSeverity: Severity;
+  applicability: RuleApplicability;
+  status: "active" | "deprecated";
+  since: string;
+  documentationPath: string;
+}
+
+/** The `rvt rules show <id>` document: a summary plus the documentation fields. */
+export interface RuleDetail extends RuleSummary {
+  description: string;
+  rationale: string;
+  detection: string;
+  limitations: string;
+}

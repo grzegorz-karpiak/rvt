@@ -1,0 +1,8 @@
+{
+  "name": "pkg-invalid",
+  "version": "not-semver",
+  "private": false,
+  "devDependencies": {
+    "typescript": 5
+  }
+}

@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { listRules } from "../../src/core/registry/registry.js";
 import { validateResultEnvelope } from "../../src/core/result/envelope.js";
 
 const execFileAsync = promisify(execFile);
@@ -73,7 +74,7 @@ describe("rvt check", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe("");
     expect(result.stdout).toContain("Result: PASSED");
-    expect(result.stdout).toContain("1 passed");
+    expect(result.stdout).toContain(`${listRules().length} passed`);
     expect(result.stdout).not.toContain("\u001b[");
   });
 

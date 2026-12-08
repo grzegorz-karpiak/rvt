@@ -21,7 +21,8 @@ export type StackDetection =
   | { ok: true; stack: StackModel }
   | { ok: false; code: StackDetectionCode; root: string; message: string; hint: string };
 
-const LOCKFILES = [
+/** Lockfile names grouped by package manager; shared with `RVT-PKG-002`. */
+export const LOCKFILES = [
   ["package-lock.json", "npm"],
   ["npm-shrinkwrap.json", "npm"],
   ["pnpm-lock.yaml", "pnpm"],

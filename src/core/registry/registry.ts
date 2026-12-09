@@ -1,9 +1,14 @@
 import { pkg001ManifestRule } from "../../checks/package/pkg-001-manifest.js";
 import { pkg002LockfilesRule } from "../../checks/package/pkg-002-lockfiles.js";
+import { pkg003NodeVersionRule } from "../../checks/package/pkg-003-node-version.js";
 import type { RuleDefinition, RuleDetail, RuleSummary } from "./types.js";
 
 /** Registry order is the report order, then finding id. */
-export const BUILTIN_RULES: readonly RuleDefinition[] = [pkg001ManifestRule, pkg002LockfilesRule];
+export const BUILTIN_RULES: readonly RuleDefinition[] = [
+  pkg001ManifestRule,
+  pkg002LockfilesRule,
+  pkg003NodeVersionRule,
+];
 
 export function listRules(): readonly RuleDefinition[] {
   return BUILTIN_RULES;

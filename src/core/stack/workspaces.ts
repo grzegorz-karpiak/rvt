@@ -113,7 +113,8 @@ export function parsePnpmWorkspaceYaml(content: string): string[] {
   return globs;
 }
 
-function manifestWorkspaceGlobs(manifest: Record<string, unknown> | undefined): string[] {
+/** Workspace globs from `package.json#workspaces` (array or `{ packages }`). */
+export function manifestWorkspaceGlobs(manifest: Record<string, unknown> | undefined): string[] {
   const value = manifest?.workspaces;
   const packages = Array.isArray(value)
     ? value

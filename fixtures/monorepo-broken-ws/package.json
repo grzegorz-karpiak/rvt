@@ -1,0 +1,5 @@
+{
+  "name": "monorepo-broken-ws",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"]
+}

@@ -101,7 +101,15 @@ async function inspectWorkspaceDeclarations(context: RuleContext): Promise<RuleO
 
   findings.sort(compareFindings);
   const uniqueNotes = [...new Set(notes)];
-  return uniqueNotes.length === 0 ? { findings } : { findings, note: uniqueNotes.join("; ") };
+  if (uniqueNotes.length > 0) {
+    return { findings, note: uniqueNotes.join("; ") };
+  }
+  // Nothing declared and nothing to report: the rule does not apply. A root
+  // workspace: dependency without a declaration is still a finding.
+  if (globs.length === 0 && findings.length === 0) {
+    return { findings, notApplicable: "no workspace declaration detected" };
+  }
+  return { findings };
 }
 
 /** Declared globs, deduplicated by pattern; the first source wins. */

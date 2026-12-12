@@ -74,7 +74,9 @@ describe("rvt check", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe("");
     expect(result.stdout).toContain("Result: PASSED");
-    expect(result.stdout).toContain(`${listRules().length} passed`);
+    // fixtures/basic-ts declares no workspace, so RVT-WS-001 is not applicable.
+    expect(result.stdout).toContain(`${listRules().length - 1} passed`);
+    expect(result.stdout).toContain("1 not applicable");
     expect(result.stdout).not.toContain("\u001b[");
   });
 

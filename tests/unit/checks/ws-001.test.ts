@@ -87,11 +87,12 @@ describe("RVT-WS-001 on fixtures", () => {
     expect(outcome.note).toBeUndefined();
   });
 
-  it("reports nothing when no workspace is declared", async () => {
+  it("is not applicable when no workspace is declared", async () => {
     const outcome = await runOn(basicTs);
 
     expect(outcome.findings).toEqual([]);
     expect(outcome.note).toBeUndefined();
+    expect(outcome.notApplicable).toBe("no workspace declaration detected");
   });
 
   it("is deterministic", async () => {
@@ -235,6 +236,21 @@ describe("workspace declaration checks", () => {
 
     expect(outcome.findings).toEqual([]);
     expect(outcome.note).toBe("package.json is not valid JSON");
+  });
+
+  it("still reports a root workspace: dependency without a declaration", async () => {
+    const root = await tempProject({
+      "package.json": manifest({ dependencies: { lib: "workspace:*" } }),
+    });
+    const outcome = await runOn(root);
+
+    expectValidFindings(outcome);
+    expect(outcome.notApplicable).toBeUndefined();
+    expect(outcome.findings).toHaveLength(1);
+    expect(outcome.findings[0]?.evidence).toMatchObject({
+      problem: "dangling-workspace-dependency",
+      packages: "lib",
+    });
   });
 });
 

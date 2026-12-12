@@ -141,6 +141,47 @@ describe("assembleReport", () => {
     expect(validateResultEnvelope(envelope)).toEqual([]);
   });
 
+  it("maps notApplicable to not_applicable without making it a warning", () => {
+    const envelope = assembleReport({
+      ...baseInput,
+      runs: [run(fakeRule(), { findings: [], notApplicable: "no Dockerfile" })],
+    });
+
+    expect(envelope.checks[0]).toMatchObject({
+      status: "not_applicable",
+      reason: "no Dockerfile",
+      findings: [],
+    });
+    expect(envelope.run.status).toBe("passed");
+    expect(envelope.run.exitCode).toBe(0);
+    expect(envelope.summary.checks.byStatus.not_applicable).toBe(1);
+    expect(validateResultEnvelope(envelope)).toEqual([]);
+  });
+
+  it("keeps a note and findings ahead of notApplicable", () => {
+    const medium = finding();
+    const withNote = assembleReport({
+      ...baseInput,
+      runs: [
+        run(fakeRule(), {
+          findings: [],
+          note: "cannot read package.json (EACCES)",
+          notApplicable: "no Dockerfile",
+        }),
+      ],
+    });
+    const withFindings = assembleReport({
+      ...baseInput,
+      runs: [run(fakeRule(), { findings: [medium], notApplicable: "no Dockerfile" })],
+    });
+
+    expect(withNote.checks[0]).toMatchObject({
+      status: "unavailable",
+      reason: "cannot read package.json (EACCES)",
+    });
+    expect(withFindings.checks[0]).toMatchObject({ status: "failed" });
+  });
+
   it("blocks when failOn is reached", () => {
     const high = finding({ severity: "high" });
     const envelope = assembleReport({

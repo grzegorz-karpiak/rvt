@@ -144,6 +144,21 @@ describe("renderJson", () => {
     expect(output).not.toContain("\u001b");
     expect(output).toContain("\\u001b");
   });
+
+  it("keeps an error status and its reason", () => {
+    const output = renderJson(
+      envelope({
+        checks: [
+          check({ checkId: "builtin:RVT-TEST-004", status: "error", reason: "parser crashed" }),
+        ],
+        status: "incomplete",
+        exitCode: 2,
+      }),
+    );
+    const parsed = JSON.parse(output) as ResultEnvelope;
+
+    expect(parsed.checks[0]).toMatchObject({ status: "error", reason: "parser crashed" });
+  });
 });
 
 describe("renderTerminal", () => {
@@ -227,6 +242,23 @@ describe("renderTerminal", () => {
         "",
       ].join("\n"),
     );
+  });
+
+  it("renders an error status with its reason and never as a pass", () => {
+    const output = renderTerminal(
+      envelope({
+        checks: [
+          check({ checkId: "builtin:RVT-TEST-004", status: "error", reason: "parser crashed" }),
+        ],
+        status: "incomplete",
+        exitCode: 2,
+      }),
+    );
+
+    expect(output).toContain("Checks: 1 error");
+    expect(output).toContain("ERROR  builtin:RVT-TEST-004  parser crashed");
+    expect(output).toContain("Result: INCOMPLETE  exit 2");
+    expect(output).not.toContain("PASSED");
   });
 
   it("adds ANSI colors only when asked and keeps the text identical", () => {

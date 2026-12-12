@@ -11,11 +11,13 @@ export interface RuleContext {
 }
 
 /**
- * A rule reports findings or a note. Uncertainty is a note with no finding,
- * never a guessed finding (architecture-plan §2.5).
+ * A rule reports findings, why it does not apply, or a note. Uncertainty is a
+ * note with no finding, never a guessed finding (architecture-plan §2.5).
  */
 export interface RuleOutcome {
   findings: Finding[];
+  /** Why the rule does not apply here; the check is reported as `not_applicable`. */
+  notApplicable?: string;
   note?: string;
 }
 

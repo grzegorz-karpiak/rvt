@@ -88,8 +88,10 @@ function toSkippedExecution({ rule, reason }: SkippedRule): CheckExecution {
 function toCheckExecution(run: RuleRun): CheckExecution {
   // A note means the rule could not evaluate (e.g. an unreadable manifest). The
   // contract has no note field, so it becomes `unavailable` with the note as the
-  // reason instead of a silent pass.
+  // reason instead of a silent pass. A note also wins over `notApplicable`: when
+  // the inputs could not be read, "does not apply" cannot be trusted either.
   const note = run.outcome.note;
+  const notApplicable = run.outcome.notApplicable;
   const findings: Finding[] = sortFindings(run.outcome.findings);
   const base = {
     checkId: builtinCheckId(run.rule.id),
@@ -104,6 +106,9 @@ function toCheckExecution(run: RuleRun): CheckExecution {
   }
   if (note !== undefined && note.trim() !== "") {
     return { ...base, status: "unavailable", reason: note };
+  }
+  if (notApplicable !== undefined && notApplicable.trim() !== "") {
+    return { ...base, status: "not_applicable", reason: notApplicable };
   }
   return { ...base, status: "passed" };
 }

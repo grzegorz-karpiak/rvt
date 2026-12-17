@@ -1,0 +1,133 @@
+# RVT - Release Verification Toolkit
+
+**Deterministic verification for agent-driven development.**
+
+RVT is a lightweight, local-first verification toolkit for JavaScript and TypeScript applications. It combines built-in deterministic checks, maintained integrations with established tools, and user-defined checks behind one CLI, an agent-friendly JSON interface and CI/CD workflows.
+
+RVT is the verifier, not the implementer: coding agents make changes, RVT independently checks them against explicit rules, and developers stay in control. RVT itself uses no LLM, AI API or remote inference.
+
+## Quick start
+
+Requirements: Node.js 22 or newer and pnpm 12.29.0.
+
+```bash
+pnpm install
+pnpm build
+node bin/rvt.js --help
+```
+
+The package is not published yet, so run the CLI from a checkout with `node bin/rvt.js` (or just `rvt` when the binary is on your `PATH`).
+
+## Usage
+
+`rvt check` verifies the project in the current directory, or in `--root <dir>`:
+
+```bash
+node bin/rvt.js check
+node bin/rvt.js check --root fixtures/basic-ts
+node bin/rvt.js check --root fixtures/pkg-invalid --fail-on medium
+node bin/rvt.js check --format json --output report.json
+```
+
+Example output for a healthy project:
+
+```text
+RVT 0.1.0  profile=quick  fail-on=high  project=basic-ts (npm)
+Stack: JavaScript, TypeScript
+
+Checks: 3 passed, 1 not applicable
+Findings: none
+
+NOT APPLICABLE  builtin:RVT-WS-001  no workspace declaration detected
+
+Result: PASSED  exit 0
+```
+
+### Options
+
+Global options are accepted before or after the command (`rvt --root x check` and `rvt check --root x` are equivalent).
+
+| Option | Values | Default | Meaning |
+| --- | --- | --- | --- |
+| `-r, --root <dir>` | directory | current directory | project root |
+| `-f, --format <fmt>` | `terminal`, `json`, `sarif` | `terminal` | output format; `sarif` is refused until the SARIF reporter lands |
+| `-o, --output <file>` | file path | stdout | write the report to a file (stdout stays empty) |
+| `--color <mode>` | `auto`, `always`, `never` | `auto` | color mode; JSON output is never colored |
+| `--fail-on <severity>` | `info`, `low`, `medium`, `high`, `critical` | `high` | lowest severity that blocks the run |
+| `--profile <name>` | `quick`, `ci`, `release` | `quick` | check profile (see [profiles](./docs/profiles.md)) |
+| `--rule <id>` | rule id, repeatable | all profile rules | run only the given rules; the others are reported as `skipped` |
+
+`--profile` and `--rule` only affect `rvt check`.
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | verification completed, nothing blocking |
+| `1` | at least one blocking finding |
+| `2` | no trustworthy result: usage error, unsupported project, refused format or I/O failure |
+| `130` | interrupted (SIGINT) |
+
+`rvt stack` never exits `1`: ambiguity is reported as a result, with exit `0`.
+
+### Stack inspection
+
+`rvt stack` prints the detected stack with evidence:
+
+```bash
+node bin/rvt.js stack
+node bin/rvt.js stack --root fixtures/monorepo-pnpm
+node bin/rvt.js stack --root fixtures/monorepo-pnpm --format json
+node bin/rvt.js stack --ignore "apps/legacy" --ignore "**/generated"
+node bin/rvt.js stack --format json --output stack.json
+```
+
+The terminal report lists package managers, workspaces, applications with their framework evidence, infrastructure files and ambiguity records. `--format json` prints the bare `StackModel` as exactly one document (no result envelope, since no checks run); `rvt check --format json` embeds the same model under `stack`.
+
+`rvt stack` accepts `--root`, `--format terminal|json`, `--output`, `--color` and repeatable `--ignore <glob>` (the ignore option must follow the `stack` command). `--format sarif` is refused with exit code 2. Ignore globs are root-relative POSIX patterns; absolute paths and `..` escapes are rejected. See [stack detection](./docs/stack-detection.md) for the signals, ignore policy and ambiguity rules.
+
+## Rules
+
+`rvt rules list` prints every registered rule with its category, severity, version since which it exists and applicability; `rvt rules show <id>` adds the description, rationale, detection and limitations. An unknown id exits `2` with the known ids on stderr. Both commands accept `--format terminal|json`, `--output` and `--color`.
+
+```bash
+node bin/rvt.js rules list
+node bin/rvt.js rules show RVT-PKG-002
+node bin/rvt.js rules list --format json
+```
+
+- [`RVT-PKG-001`](./docs/rules/RVT-PKG-001.md) - invalid package manifest structure. Severity `medium` by default, so it does not block under the default `--fail-on high`.
+- [`RVT-PKG-002`](./docs/rules/RVT-PKG-002.md) - conflicting package-manager lockfiles in one directory. Severity `high` by default, so it blocks under the default `--fail-on high`.
+- [`RVT-PKG-003`](./docs/rules/RVT-PKG-003.md) - a Node version declaration (`.nvmrc`, `.node-version`) that does not satisfy `engines.node`. Severity `medium` by default.
+- [`RVT-WS-001`](./docs/rules/RVT-WS-001.md) - workspace declaration inconsistency (duplicate package names, empty globs, dangling `workspace:` dependencies). Severity `medium` by default; `not applicable` when no workspace is declared.
+
+## Documentation
+
+- [`docs/stack-detection.md`](./docs/stack-detection.md) - stack signals, ignore policy and ambiguity rules
+- [`docs/profiles.md`](./docs/profiles.md) - profiles, rule selection, check statuses and exit codes
+- [`planning/implementation-plan.md`](./planning/implementation-plan.md) - recommendation, decisions and document index
+- [`planning/implementation-stages.md`](./planning/implementation-stages.md) - authoritative short vertical stages
+- [`planning/mvp-scope.md`](./planning/mvp-scope.md) - MVP in/out scope
+- [`docs/initial/README.md`](./docs/initial/README.md) - product definition and requirements
+- [`AGENTS.md`](./AGENTS.md) - repository rules for humans and agents
+
+## Development
+
+Requirements: Node.js 22 or newer and pnpm 12.29.0.
+
+```bash
+pnpm install
+pnpm build      # compile to dist/
+pnpm test       # build, then run the vitest suite
+pnpm lint       # biome lint
+pnpm format     # biome format --write
+pnpm typecheck  # tsc --noEmit
+```
+
+## License
+
+RVT is licensed under the Apache License 2.0.
+
+Copyright 2026 Grzegorz Karpiak.
+
+See the [LICENSE](./LICENSE) file for the full license text.

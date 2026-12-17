@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Profiles `quick`, `ci` and `release` with `--profile` and repeatable `--rule`
+  selection; a rule excluded by the profile or the selection is reported as
+  `skipped` with a reason instead of disappearing.
+- Six honest check statuses (`passed`, `failed`, `skipped`, `not_applicable`,
+  `unavailable`, `error`), summary counts and the overall-status algorithm,
+  documented in `docs/profiles.md`.
+- `rvt rules list` and `rvt rules show <id>` with terminal and JSON output.
+- `RVT-PKG-002` (conflicting package-manager lockfiles), `RVT-PKG-003` (Node
+  version declaration does not satisfy `engines.node`) and `RVT-WS-001`
+  (workspace declaration inconsistency), each with a rule document and fixtures.
 - `rvt stack` with terminal and JSON output, repeatable `--ignore`, `--output`
   and `--color`; the same richer `StackModel` is embedded in `rvt check` JSON.
 - Workspace discovery for npm, pnpm, Yarn and Bun layouts, backed by a

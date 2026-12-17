@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `rvt.config.json` schema v1 with strict validation, JSON-pointer errors,
+  defaults and CLI precedence (`--config`, `--no-config`); `ignore.paths`,
+  per-rule `enabled`/`severity`, profile and fail-on defaults.
+- `rvt init` (stack detection, `--dry-run`, never overwrites) and `rvt sync`
+  (plus `--dry-run`) with the committed `.rvt/stack.json` inventory, atomic
+  writes and added/removed/changed diffs.
+- `docs/config.md` documenting the schema, precedence, commands and inventory
+  ownership.
 - Profiles `quick`, `ci` and `release` with `--profile` and repeatable `--rule`
   selection; a rule excluded by the profile or the selection is reported as
   `skipped` with a reason instead of disappearing.

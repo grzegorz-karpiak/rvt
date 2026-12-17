@@ -1,14 +1,17 @@
 import { createRequire } from "node:module";
 import { Command, CommanderError } from "commander";
 import { type CheckOptions, runCheck } from "./commands/check.js";
+import { type InitCommandOptions, runInit } from "./commands/init.js";
 import { type RulesCommandOptions, runRulesList, runRulesShow } from "./commands/rules.js";
 import { type StackCommandOptions, runStack } from "./commands/stack.js";
 import { EXIT_INCOMPLETE, EXIT_OK } from "./exit.js";
 import {
   addGlobalOptions,
+  addInitOptions,
   addRulesOptions,
   addStackOptions,
   resolveGlobalOptions,
+  resolveInitOptions,
   resolveRulesOptions,
   resolveStackOptions,
 } from "./options.js";
@@ -19,6 +22,7 @@ const { version } = require("../../package.json") as { version: string };
 
 interface CommandHandlers {
   onCheck(command: Command): Promise<void>;
+  onInit(command: Command): Promise<void>;
   onStack(command: Command): Promise<void>;
   onRulesList(command: Command): Promise<void>;
   onRulesShow(id: string, command: Command): Promise<void>;
@@ -38,6 +42,11 @@ function buildProgram(handlers: CommandHandlers): Command {
   ).action(async (_options: unknown, command: Command) => {
     await handlers.onCheck(command);
   });
+  addInitOptions(program.command("init").description("create a starter rvt.config.json")).action(
+    async (_options: unknown, command: Command) => {
+      await handlers.onInit(command);
+    },
+  );
   addStackOptions(
     program.command("stack").description("inspect the detected stack with evidence"),
   ).action(async (_options: unknown, command: Command) => {
@@ -68,6 +77,10 @@ function checkOptions(command: Command): CheckOptions {
   };
 }
 
+function initOptions(command: Command): InitCommandOptions {
+  return resolveInitOptions(command);
+}
+
 function stackOptions(command: Command): StackCommandOptions {
   const options = resolveStackOptions(command);
   return {
@@ -95,6 +108,9 @@ export async function main(argv: string[]): Promise<number> {
   const program = buildProgram({
     async onCheck(command) {
       exitCode = await runCheck(checkOptions(command));
+    },
+    async onInit(command) {
+      exitCode = await runInit(initOptions(command));
     },
     async onStack(command) {
       exitCode = await runStack(stackOptions(command));

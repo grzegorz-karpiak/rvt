@@ -40,6 +40,13 @@ export interface StackOptions {
   noConfig: boolean;
 }
 
+/** `rvt init` only detects the stack and decides whether to write the starter config. */
+export interface InitOptions {
+  root: string;
+  /** `--dry-run`: print the config instead of writing it. */
+  dryRun: boolean;
+}
+
 /** `rvt rules` reads the static registry, so it has no root or check options. */
 export interface RulesOptions {
   format: OutputFormat;
@@ -142,6 +149,13 @@ export function addStackOptions(command: Command): Command {
   return addIgnoreOption(addConfigOptions(addReportOptions(command)));
 }
 
+/** Registers what `rvt init` accepts: where to detect and whether to write. */
+export function addInitOptions(command: Command): Command {
+  return command
+    .addOption(new Option("-r, --root <dir>", "project root").default(process.cwd()))
+    .addOption(new Option("--dry-run", "print the config instead of writing it").default(false));
+}
+
 /** Registers what `rvt rules` accepts: how to print, not where to read. */
 export function addRulesOptions(command: Command): Command {
   return command
@@ -188,6 +202,14 @@ export function resolveStackOptions(command: Command): StackOptions {
     noConfig: explicitOption<boolean>(command, "noConfig") === false,
     ...(configPath === undefined ? {} : { configPath }),
     ...(output === undefined ? {} : { output }),
+  };
+}
+
+/** Reads the effective init options; a root-level `--root` still applies. */
+export function resolveInitOptions(command: Command): InitOptions {
+  return {
+    root: resolveOption<string>(command, "root"),
+    dryRun: resolveOption<boolean>(command, "dryRun"),
   };
 }
 

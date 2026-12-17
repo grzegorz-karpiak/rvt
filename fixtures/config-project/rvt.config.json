@@ -1,0 +1,15 @@
+{
+  "$schema": "../../schema/rvt.config.schema.json",
+  "version": 1,
+  "ignore": {
+    "paths": ["dist", "packages/legacy"]
+  },
+  "check": {
+    "profile": "ci",
+    "failOn": "medium",
+    "rules": {
+      "RVT-PKG-001": { "enabled": false },
+      "RVT-WS-001": { "severity": "critical" }
+    }
+  }
+}

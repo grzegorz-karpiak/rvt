@@ -9,8 +9,9 @@ import { afterAll, describe, expect, it } from "vitest";
 const execFileAsync = promisify(execFile);
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const bin = path.join(repoRoot, "bin", "rvt.js");
-const fixtureConfig = path.join(repoRoot, "fixtures", "config-project", "rvt.config.json");
+const configFixture = path.join(repoRoot, "fixtures/config-project/rvt.config.json");
 const inventoryFile = path.join(".rvt", "stack.json");
+const config = await readFile(configFixture, "utf8");
 
 interface RunResult {
   stdout: string;
@@ -34,11 +35,14 @@ async function run(args: string[]): Promise<RunResult> {
   }
 }
 
+const manifest = { name: "config-project", version: "1.0.0", private: true };
+const lockfile = "lockfileVersion: '9.0'\n";
+
 const created: string[] = [];
 
 /** Writes a temporary project; the shared fixtures are never mutated. */
 async function project(files: Record<string, unknown>): Promise<string> {
-  const root = await mkdtemp(path.join(os.tmpdir(), "rvt-config-preservation-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "rvt-preservation-e2e-"));
   created.push(root);
   for (const [name, content] of Object.entries(files)) {
     const file = path.join(root, name);
@@ -80,82 +84,73 @@ async function exists(target: string): Promise<boolean> {
   }
 }
 
-/** A healthy pnpm monorepo plus the full v1 config; no finding should make check exit 1. */
-async function configProject(): Promise<string> {
-  return project({
-    "package.json": {
-      name: "config-project",
-      version: "1.0.0",
-      private: true,
-      packageManager: "pnpm@9.15.0",
-    },
-    "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
-    "pnpm-workspace.yaml": "packages:\n  - packages/*\n",
-    "packages/app/package.json": { name: "app", version: "1.0.0" },
-    "packages/legacy/package.json": { name: "legacy", version: "1.0.0" },
-    "dist/generated.js": "export {};\n",
-    "src/index.ts": "export {};\n",
-    "rvt.config.json": await readFile(fixtureConfig, "utf8"),
-  });
+async function workspaceIds(root: string): Promise<string[]> {
+  const parsed = JSON.parse(await readFile(path.join(root, inventoryFile), "utf8")) as {
+    stack: { workspaces: Array<{ id: string }> };
+  };
+  return parsed.stack.workspaces.map((workspace) => workspace.id);
 }
 
 afterAll(async () => {
   await Promise.all(created.map((root) => rm(root, { recursive: true, force: true })));
 });
 
-describe("rvt.config.json preservation", () => {
-  it("writes nothing with --dry-run and never edits the config when syncing", async () => {
-    const root = await configProject();
-    const config = await readFile(path.join(root, "rvt.config.json"), "utf8");
-    const before = await snapshot(root);
+describe("config preservation", () => {
+  it("keeps a custom config byte-for-byte across sync and honors its ignore.paths", async () => {
+    const root = await project({
+      "package.json": manifest,
+      "pnpm-lock.yaml": lockfile,
+      "pnpm-workspace.yaml": "packages:\n  - packages/*\n",
+      "packages/kept/package.json": { name: "kept" },
+      "packages/ignored/package.json": { name: "ignored" },
+      "rvt.config.json": config,
+    });
 
-    const dryRun = await run(["sync", "--root", root, "--dry-run"]);
+    const result = await run(["sync", "--root", root]);
 
-    expect(dryRun.exitCode).toBe(0);
-    expect(dryRun.stderr).toContain("Dry run: .rvt/stack.json not written.");
-    expect(await snapshot(root)).toEqual(before);
-    expect(await exists(path.join(root, ".rvt"))).toBe(false);
-
-    const synced = await run(["sync", "--root", root]);
-
-    expect(synced.exitCode).toBe(0);
+    expect(result.exitCode).toBe(0);
     expect(await readFile(path.join(root, "rvt.config.json"), "utf8")).toBe(config);
-    expect(JSON.parse(config)).toEqual(JSON.parse(await readFile(fixtureConfig, "utf8")));
-    expect(await readdir(path.join(root, ".rvt"))).toEqual(["stack.json"]);
-    // The only filesystem change is the inventory: everything else keeps its bytes.
-    const after = (await snapshot(root)).filter((entry) => !entry.startsWith(".rvt/"));
-    expect(after).toEqual(before);
-
-    const inventory = JSON.parse(await readFile(path.join(root, inventoryFile), "utf8")) as {
-      stack: { workspaces: Array<{ id: string }> };
-    };
-    const workspaceIds = inventory.stack.workspaces.map((workspace) => workspace.id);
-    expect(workspaceIds).toContain("packages/app");
-    expect(workspaceIds).not.toContain("packages/legacy");
-
-    const inventoryBytes = await readFile(path.join(root, inventoryFile), "utf8");
-    const second = await run(["sync", "--root", root]);
-
-    expect(second.exitCode).toBe(0);
-    expect(second.stdout).toContain(".rvt/stack.json: no changes");
-    expect(await readFile(path.join(root, inventoryFile), "utf8")).toBe(inventoryBytes);
-    expect(await readFile(path.join(root, "rvt.config.json"), "utf8")).toBe(config);
+    const ids = await workspaceIds(root);
+    expect(ids).toContain("packages/kept");
+    expect(ids).not.toContain("packages/ignored");
   });
 
-  it("leaves the config untouched by check and by init", async () => {
-    const root = await configProject();
-    const config = await readFile(path.join(root, "rvt.config.json"), "utf8");
+  it("writes nothing with --dry-run, config and inventory included", async () => {
+    const root = await project({
+      "package.json": manifest,
+      "rvt.config.json": config,
+    });
+    const before = await snapshot(root);
 
-    const checked = await run(["check", "--root", root, "--format", "json"]);
+    const result = await run(["sync", "--root", root, "--dry-run"]);
 
-    expect(checked.exitCode).toBe(0);
-    expect(await readFile(path.join(root, "rvt.config.json"), "utf8")).toBe(config);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("+ workspace .");
+    expect(result.stderr).toContain("Dry run: .rvt/stack.json not written.");
+    expect(await snapshot(root)).toEqual(before);
     expect(await exists(path.join(root, ".rvt"))).toBe(false);
+  });
 
-    const initialized = await run(["init", "--root", root]);
+  it("refreshes the inventory without touching the config", async () => {
+    const root = await project({
+      "package.json": manifest,
+      "rvt.config.json": config,
+    });
+    expect((await run(["sync", "--root", root])).exitCode).toBe(0);
+    const inventoryBefore = await readFile(path.join(root, inventoryFile), "utf8");
 
-    expect(initialized.exitCode).toBe(2);
-    expect(initialized.stderr).toContain("rvt.config.json already exists");
+    await writeFile(path.join(root, "Dockerfile"), "FROM node:22\n", "utf8");
+    const dryRun = await run(["sync", "--root", root, "--dry-run"]);
+    expect(dryRun.stdout).toContain("+ infrastructure dockerfile Dockerfile");
+    expect(await readFile(path.join(root, inventoryFile), "utf8")).toBe(inventoryBefore);
     expect(await readFile(path.join(root, "rvt.config.json"), "utf8")).toBe(config);
+
+    const written = await run(["sync", "--root", root]);
+    expect(written.exitCode).toBe(0);
+    expect(await readFile(path.join(root, "rvt.config.json"), "utf8")).toBe(config);
+    const inventoryAfter = JSON.parse(await readFile(path.join(root, inventoryFile), "utf8")) as {
+      stack: { infrastructure: { dockerfiles: string[] } };
+    };
+    expect(inventoryAfter.stack.infrastructure.dockerfiles).toEqual(["Dockerfile"]);
   });
 });

@@ -3,17 +3,20 @@ import { Command, CommanderError } from "commander";
 import { type CheckOptions, runCheck } from "./commands/check.js";
 import { type InitCommandOptions, runInit } from "./commands/init.js";
 import { type RulesCommandOptions, runRulesList, runRulesShow } from "./commands/rules.js";
-import { type StackCommandOptions, runStack } from "./commands/stack.js";
+import { runStack, type StackCommandOptions } from "./commands/stack.js";
+import { runSync, type SyncCommandOptions } from "./commands/sync.js";
 import { EXIT_INCOMPLETE, EXIT_OK } from "./exit.js";
 import {
   addGlobalOptions,
   addInitOptions,
   addRulesOptions,
   addStackOptions,
+  addSyncOptions,
   resolveGlobalOptions,
   resolveInitOptions,
   resolveRulesOptions,
   resolveStackOptions,
+  resolveSyncOptions,
 } from "./options.js";
 import { resolveColor } from "./output.js";
 
@@ -24,6 +27,7 @@ interface CommandHandlers {
   onCheck(command: Command): Promise<void>;
   onInit(command: Command): Promise<void>;
   onStack(command: Command): Promise<void>;
+  onSync(command: Command): Promise<void>;
   onRulesList(command: Command): Promise<void>;
   onRulesShow(id: string, command: Command): Promise<void>;
 }
@@ -51,6 +55,11 @@ function buildProgram(handlers: CommandHandlers): Command {
     program.command("stack").description("inspect the detected stack with evidence"),
   ).action(async (_options: unknown, command: Command) => {
     await handlers.onStack(command);
+  });
+  addSyncOptions(
+    program.command("sync").description("refresh the generated stack inventory (.rvt/stack.json)"),
+  ).action(async (_options: unknown, command: Command) => {
+    await handlers.onSync(command);
   });
 
   const rules = program.command("rules").description("inspect the registered verification rules");
@@ -90,6 +99,10 @@ function stackOptions(command: Command): StackCommandOptions {
   };
 }
 
+function syncOptions(command: Command): SyncCommandOptions {
+  return resolveSyncOptions(command);
+}
+
 function rulesOptions(command: Command): RulesCommandOptions {
   const options = resolveRulesOptions(command);
   return {
@@ -114,6 +127,9 @@ export async function main(argv: string[]): Promise<number> {
     },
     async onStack(command) {
       exitCode = await runStack(stackOptions(command));
+    },
+    async onSync(command) {
+      exitCode = await runSync(syncOptions(command));
     },
     async onRulesList(command) {
       exitCode = await runRulesList(rulesOptions(command));

@@ -44,7 +44,7 @@ export async function writeReport(report: string, options: WriteReportOptions): 
   await writeFileAtomically(options.output, report);
 }
 
-async function writeFileAtomically(target: string, content: string): Promise<void> {
+export async function writeFileAtomically(target: string, content: string): Promise<void> {
   const resolved = path.resolve(target);
   const temporary = path.join(
     path.dirname(resolved),

@@ -47,6 +47,19 @@ export interface InitOptions {
   dryRun: boolean;
 }
 
+/** `rvt sync` refreshes the generated inventory from a fresh detection. */
+export interface SyncOptions {
+  root: string;
+  /** `--dry-run`: print the diff instead of writing `.rvt/stack.json`. */
+  dryRun: boolean;
+  /** Repeatable root-relative ignore globs, in command-line order. */
+  ignore: string[];
+  /** `--config <path>`; undefined means the default project file. */
+  configPath?: string;
+  /** `--no-config`: ignore the project config entirely. */
+  noConfig: boolean;
+}
+
 /** `rvt rules` reads the static registry, so it has no root or check options. */
 export interface RulesOptions {
   format: OutputFormat;
@@ -156,6 +169,17 @@ export function addInitOptions(command: Command): Command {
     .addOption(new Option("--dry-run", "print the config instead of writing it").default(false));
 }
 
+/** Registers what `rvt sync` accepts: where to read, what to ignore, whether to write. */
+export function addSyncOptions(command: Command): Command {
+  return addIgnoreOption(
+    addConfigOptions(
+      command
+        .addOption(new Option("-r, --root <dir>", "project root").default(process.cwd()))
+        .addOption(new Option("--dry-run", "print the diff without writing").default(false)),
+    ),
+  );
+}
+
 /** Registers what `rvt rules` accepts: how to print, not where to read. */
 export function addRulesOptions(command: Command): Command {
   return command
@@ -210,6 +234,18 @@ export function resolveInitOptions(command: Command): InitOptions {
   return {
     root: resolveOption<string>(command, "root"),
     dryRun: resolveOption<boolean>(command, "dryRun"),
+  };
+}
+
+/** Reads the effective sync options; root-level `--root`/`--ignore`/config flags still apply. */
+export function resolveSyncOptions(command: Command): SyncOptions {
+  const configPath = explicitOption<string>(command, "config");
+  return {
+    root: resolveOption<string>(command, "root"),
+    dryRun: resolveOption<boolean>(command, "dryRun"),
+    ignore: resolveOption<string[]>(command, "ignore"),
+    noConfig: explicitOption<boolean>(command, "noConfig") === false,
+    ...(configPath === undefined ? {} : { configPath }),
   };
 }
 

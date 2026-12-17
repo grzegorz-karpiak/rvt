@@ -2,6 +2,6 @@
   "name": "@monorepo/api",
   "private": true,
   "dependencies": {
-    "@nestjs/core": "11.0.0"
+    "@nestjs/core": "11.1.18"
   }
 }

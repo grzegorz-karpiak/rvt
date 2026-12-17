@@ -50,6 +50,14 @@ export function normalizeIgnorePatterns(patterns: readonly string[]): string[] {
   return patterns.map(normalizeIgnorePattern);
 }
 
+/**
+ * Unions ignore patterns from config and the CLI, normalizing each and dropping
+ * duplicates while keeping first-seen order.
+ */
+export function unionIgnorePatterns(...lists: readonly (readonly string[])[]): string[] {
+  return [...new Set(normalizeIgnorePatterns(lists.flat()))];
+}
+
 /** True when the root-relative directory path is pruned by the policy. */
 export function isIgnoredDirectory(
   relativePath: string,

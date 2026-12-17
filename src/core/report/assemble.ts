@@ -1,7 +1,9 @@
+import type { RuleConfig } from "../../schema/config.js";
 import { evaluatePolicy } from "../policy/evaluate.js";
 import { listRules } from "../registry/registry.js";
 import type { RuleDefinition, RuleOutcome } from "../registry/types.js";
 import {
+  type ConfigSource,
   DEFAULT_FAIL_ON,
   type ProfileName,
   RESULT_SCHEMA_VERSION,
@@ -18,6 +20,13 @@ export interface RuleRun {
   durationMs: number;
 }
 
+/** Where the effective configuration came from; recorded in `run.config`. */
+export interface ConfigMetadata {
+  path: string | null;
+  source: ConfigSource;
+  hash: string | null;
+}
+
 export interface AssembleInput {
   rvtVersion: string;
   /** Absolute, normalized repository root. */
@@ -25,13 +34,17 @@ export interface AssembleInput {
   stack: StackModel;
   /** Rule outcomes; check order is enforced by the registry, not by this array. */
   runs: readonly RuleRun[];
-  /** Rules excluded by the profile or `--rule`; rendered as skipped executions. */
+  /** Rules excluded by the profile, `--rule` or config; rendered as skipped executions. */
   skipped?: readonly SkippedRule[];
   /** ISO 8601, supplied by the caller so assembly stays deterministic. */
   startedAt: string;
   durationMs: number;
   profile?: ProfileName;
   failOn?: Severity;
+  /** Effective config provenance; defaults to zero-config when absent. */
+  config?: ConfigMetadata;
+  /** Per-rule overrides; a `severity` is applied to that rule's findings. */
+  ruleConfig?: Readonly<Record<string, RuleConfig>>;
 }
 
 /**
@@ -42,7 +55,7 @@ export interface AssembleInput {
 export function assembleReport(input: AssembleInput): ResultEnvelope {
   const order = listRules().map((rule) => builtinCheckId(rule.id));
   const executions = [
-    ...input.runs.map(toCheckExecution),
+    ...input.runs.map((run) => toCheckExecution(run, input.ruleConfig?.[run.rule.id]?.severity)),
     ...(input.skipped ?? []).map(toSkippedExecution),
   ];
   const checks = sortChecks(executions, order);
@@ -58,7 +71,7 @@ export function assembleReport(input: AssembleInput): ResultEnvelope {
       root: input.root,
       startedAt: input.startedAt,
       durationMs: input.durationMs,
-      config: { path: null, source: "defaults", hash: null },
+      config: input.config ?? { path: null, source: "defaults", hash: null },
       exitCode: policy.exitCode,
       status: policy.status,
     },
@@ -85,14 +98,16 @@ function toSkippedExecution({ rule, reason }: SkippedRule): CheckExecution {
   };
 }
 
-function toCheckExecution(run: RuleRun): CheckExecution {
+function toCheckExecution(run: RuleRun, severityOverride?: Severity): CheckExecution {
   // A note means the rule could not evaluate (e.g. an unreadable manifest). The
   // contract has no note field, so it becomes `unavailable` with the note as the
   // reason instead of a silent pass. A note also wins over `notApplicable`: when
   // the inputs could not be read, "does not apply" cannot be trusted either.
   const note = run.outcome.note;
   const notApplicable = run.outcome.notApplicable;
-  const findings: Finding[] = sortFindings(run.outcome.findings);
+  const findings: Finding[] = sortFindings(run.outcome.findings).map((finding) =>
+    severityOverride === undefined ? finding : { ...finding, severity: severityOverride },
+  );
   const base = {
     checkId: builtinCheckId(run.rule.id),
     kind: "builtin" as const,

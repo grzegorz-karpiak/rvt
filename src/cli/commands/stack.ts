@@ -1,5 +1,6 @@
+import { CONFIG_FILE_NAME, formatConfigIssues, loadConfig } from "../../core/config/load.js";
 import { detectStack } from "../../core/stack/detect.js";
-import { InvalidIgnorePatternError, normalizeIgnorePatterns } from "../../core/stack/ignore.js";
+import { InvalidIgnorePatternError, unionIgnorePatterns } from "../../core/stack/ignore.js";
 import { renderStackJson, renderStackTerminal } from "../../reporters/stack.js";
 import { EXIT_INCOMPLETE, EXIT_OK } from "../exit.js";
 import type { OutputFormat } from "../options.js";
@@ -11,8 +12,12 @@ export interface StackCommandOptions {
   output?: string;
   /** Already resolved from `--color`; ignored by the JSON reporter. */
   color: boolean;
-  /** Raw `--ignore` values; validated and normalized before discovery. */
+  /** Raw `--ignore` values; validated and unioned with config ignore.paths. */
   ignore: string[];
+  /** `--config <path>`; undefined means `<root>/rvt.config.json` when present. */
+  configPath?: string;
+  /** `--no-config`: ignore the project config entirely. */
+  noConfig: boolean;
   /** Injected by the CLI entry so this module never reads package.json. */
   rvtVersion: string;
 }
@@ -40,11 +45,26 @@ export async function runStack(
     return EXIT_INCOMPLETE;
   }
 
+  // Invalid config never falls back to defaults: stack output would otherwise
+  // ignore paths the user configured without saying so.
+  const loaded = await loadConfig({
+    root: options.root,
+    ...(options.configPath === undefined ? {} : { configPath: options.configPath }),
+    ...(options.noConfig ? { noConfig: true } : {}),
+  });
+  if (!loaded.ok) {
+    const file = options.configPath ?? CONFIG_FILE_NAME;
+    streams.stderr.write(
+      `rvt stack: invalid configuration\n${formatConfigIssues(file, loaded.issues)}\n`,
+    );
+    return EXIT_INCOMPLETE;
+  }
+
   // Discovery normalizes again (idempotently), but validating here turns a bad
   // pattern into a usage message instead of an "internal error".
   let ignore: string[];
   try {
-    ignore = normalizeIgnorePatterns(options.ignore);
+    ignore = unionIgnorePatterns(loaded.config.ignore.paths, options.ignore);
   } catch (error) {
     if (error instanceof InvalidIgnorePatternError) {
       streams.stderr.write(`rvt stack: ${error.message}\n`);

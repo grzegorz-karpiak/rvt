@@ -13,10 +13,18 @@ export interface GlobalOptions {
   format: OutputFormat;
   output?: string;
   color: ColorMode;
-  failOn: Severity;
-  profile: ProfileName;
+  /** `--fail-on` when passed on the command line; config or default otherwise. */
+  failOn?: Severity;
+  /** `--profile` when passed on the command line; config or default otherwise. */
+  profile?: ProfileName;
   /** Repeatable `--rule` ids, in command-line order. */
   rules: string[];
+  /** Repeatable `--ignore` globs, in command-line order. */
+  ignore: string[];
+  /** `--config <path>`; undefined means the default project file. */
+  configPath?: string;
+  /** `--no-config`: ignore the project config entirely. */
+  noConfig: boolean;
 }
 
 export interface StackOptions {
@@ -26,6 +34,10 @@ export interface StackOptions {
   color: ColorMode;
   /** Repeatable root-relative ignore globs, in command-line order. */
   ignore: string[];
+  /** `--config <path>`; undefined means the default project file. */
+  configPath?: string;
+  /** `--no-config`: ignore the project config entirely. */
+  noConfig: boolean;
 }
 
 /** `rvt rules` reads the static registry, so it has no root or check options. */
@@ -89,17 +101,45 @@ export function addIgnoreOption(command: Command): Command {
 }
 
 /**
+ * Commander derives the `config` attribute from `--no-config`, which would
+ * overwrite the `--config <path>` value. Keeping the negated flag under its own
+ * attribute lets both be observed, so the loader can reject the combination
+ * with a proper exit code instead of silently keeping the last one.
+ */
+class NoConfigOption extends Option {
+  override attributeName(): string {
+    return "noConfig";
+  }
+}
+
+/**
+ * Registers `--config <path>` and `--no-config`. Their mutual exclusion is a
+ * loader check with a proper exit code, not a parser crash.
+ */
+export function addConfigOptions(command: Command): Command {
+  return command
+    .addOption(
+      new Option("--config <path>", "explicit config path (default: <root>/rvt.config.json)"),
+    )
+    .addOption(
+      new NoConfigOption("--no-config", "ignore the project config; use documented defaults"),
+    );
+}
+
+/**
  * Registers the global options on a command. They are added to the root program
  * and to every subcommand so both `rvt --root x check` and `rvt check --root x`
  * parse, as the CLI spec allows global options before or after the command name.
  */
 export function addGlobalOptions(command: Command): Command {
-  return addRuleOption(addProfileOption(addFailOnOption(addReportOptions(command))));
+  return addIgnoreOption(
+    addConfigOptions(addRuleOption(addProfileOption(addFailOnOption(addReportOptions(command))))),
+  );
 }
 
-/** Registers what `rvt stack` accepts: the shared report options plus `--ignore`. */
+/** Registers what `rvt stack` accepts: the shared report options plus `--ignore` and config. */
 export function addStackOptions(command: Command): Command {
-  return addIgnoreOption(addReportOptions(command));
+  return addIgnoreOption(addConfigOptions(addReportOptions(command)));
 }
 
 /** Registers what `rvt rules` accepts: how to print, not where to read. */
@@ -118,28 +158,37 @@ export function addRulesOptions(command: Command): Command {
  * line (`source === "cli"`), then from the leaf default.
  */
 export function resolveGlobalOptions(command: Command): GlobalOptions {
-  const resolved = {
+  const configPath = explicitOption<string>(command, "config");
+  const output = resolveOption<string | undefined>(command, "output");
+  const failOn = explicitOption<Severity>(command, "failOn");
+  const profile = explicitOption<ProfileName>(command, "profile");
+  return {
     root: resolveOption<string>(command, "root"),
     format: resolveOption<OutputFormat>(command, "format"),
     color: resolveOption<ColorMode>(command, "color"),
-    failOn: resolveOption<Severity>(command, "failOn"),
-    profile: resolveOption<ProfileName>(command, "profile"),
     rules: resolveOption<string[]>(command, "rule"),
+    ignore: resolveOption<string[]>(command, "ignore"),
+    noConfig: explicitOption<boolean>(command, "noConfig") === false,
+    ...(configPath === undefined ? {} : { configPath }),
+    ...(output === undefined ? {} : { output }),
+    ...(failOn === undefined ? {} : { failOn }),
+    ...(profile === undefined ? {} : { profile }),
   };
-  const output = resolveOption<string | undefined>(command, "output");
-  return output === undefined ? resolved : { ...resolved, output };
 }
 
 /** Reads the effective stack options; repeated `--ignore` values keep their order. */
 export function resolveStackOptions(command: Command): StackOptions {
-  const resolved = {
+  const configPath = explicitOption<string>(command, "config");
+  const output = resolveOption<string | undefined>(command, "output");
+  return {
     root: resolveOption<string>(command, "root"),
     format: resolveOption<OutputFormat>(command, "format"),
     color: resolveOption<ColorMode>(command, "color"),
     ignore: resolveOption<string[]>(command, "ignore"),
+    noConfig: explicitOption<boolean>(command, "noConfig") === false,
+    ...(configPath === undefined ? {} : { configPath }),
+    ...(output === undefined ? {} : { output }),
   };
-  const output = resolveOption<string | undefined>(command, "output");
-  return output === undefined ? resolved : { ...resolved, output };
 }
 
 /** Reads the effective rules options; root-level `--format`/`--color` still apply. */
@@ -153,6 +202,16 @@ export function resolveRulesOptions(command: Command): RulesOptions {
 }
 
 function resolveOption<T>(command: Command, name: string): T {
+  const explicit = explicitOption<T>(command, name);
+  return explicit === undefined ? (command.getOptionValue(name) as T) : explicit;
+}
+
+/**
+ * The value of an option that came from the command line, or undefined when it
+ * is only a default. Commander applies defaults at every level, so precedence
+ * (CLI > config > default) depends on this check, not on the value itself.
+ */
+export function explicitOption<T>(command: Command, name: string): T | undefined {
   let current: Command | undefined = command;
   while (current !== undefined) {
     if (current.getOptionValueSource(name) === "cli") {
@@ -160,5 +219,5 @@ function resolveOption<T>(command: Command, name: string): T {
     }
     current = current.parent ?? undefined;
   }
-  return command.getOptionValue(name) as T;
+  return undefined;
 }

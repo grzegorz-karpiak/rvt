@@ -1,9 +1,11 @@
+import { CONFIG_FILE_NAME, formatConfigIssues, loadConfig } from "../../core/config/load.js";
 import { listRules } from "../../core/registry/registry.js";
 import { assembleReport, type RuleRun } from "../../core/report/assemble.js";
 import type { ProfileName } from "../../core/result/envelope.js";
 import type { Severity } from "../../core/result/types.js";
 import { type Selection, selectRules, UnknownRuleError } from "../../core/scheduler/select.js";
 import { detectStack } from "../../core/stack/detect.js";
+import { InvalidIgnorePatternError, unionIgnorePatterns } from "../../core/stack/ignore.js";
 import { renderJson } from "../../reporters/json.js";
 import { renderTerminal } from "../../reporters/terminal.js";
 import { EXIT_INCOMPLETE } from "../exit.js";
@@ -16,10 +18,18 @@ export interface CheckOptions {
   output?: string;
   /** Already resolved from `--color`; ignored by the JSON reporter. */
   color: boolean;
-  failOn: Severity;
-  profile: ProfileName;
+  /** `--fail-on` when explicit; the config or policy default applies otherwise. */
+  failOn?: Severity;
+  /** `--profile` when explicit; the config or default profile applies otherwise. */
+  profile?: ProfileName;
   /** Repeatable `--rule` ids; empty means every rule in the profile. */
   rules: string[];
+  /** Repeatable `--ignore` globs; unioned with `ignore.paths` from config. */
+  ignore: string[];
+  /** `--config <path>`; undefined means `<root>/rvt.config.json` when present. */
+  configPath?: string;
+  /** `--no-config`: ignore the project config entirely. */
+  noConfig: boolean;
   /** Injected by the CLI entry so this module never reads package.json. */
   rvtVersion: string;
 }
@@ -47,14 +57,42 @@ export async function runCheck(
     return EXIT_INCOMPLETE;
   }
 
+  // Invalid config never falls back to defaults: a check run that silently
+  // ignored the file would report on a policy the user did not choose.
+  const loaded = await loadConfig({
+    root: options.root,
+    ...(options.configPath === undefined ? {} : { configPath: options.configPath }),
+    ...(options.noConfig ? { noConfig: true } : {}),
+  });
+  if (!loaded.ok) {
+    const file = options.configPath ?? CONFIG_FILE_NAME;
+    streams.stderr.write(
+      `rvt check: invalid configuration\n${formatConfigIssues(file, loaded.issues)}\n`,
+    );
+    return EXIT_INCOMPLETE;
+  }
+  const { config } = loaded;
+
+  let ignore: string[];
+  try {
+    ignore = unionIgnorePatterns(config.ignore.paths, options.ignore);
+  } catch (error) {
+    if (error instanceof InvalidIgnorePatternError) {
+      streams.stderr.write(`rvt check: ${error.message}\n`);
+      return EXIT_INCOMPLETE;
+    }
+    throw error;
+  }
+
   // Resolve the selection before touching the project: an unknown --rule id is
   // a usage error, not a verification result.
   let selection: Selection;
   try {
     selection = selectRules({
       rules: listRules(),
-      profile: options.profile,
+      profile: options.profile ?? config.check.profile,
       only: options.rules,
+      ruleConfig: config.check.rules,
     });
   } catch (error) {
     if (error instanceof UnknownRuleError) {
@@ -66,7 +104,7 @@ export async function runCheck(
     throw error;
   }
 
-  const detection = await detectStack(options.root);
+  const detection = await detectStack(options.root, { ignore });
   if (!detection.ok) {
     streams.stderr.write(`rvt check: ${detection.message}\n${detection.hint}\n`);
     return EXIT_INCOMPLETE;
@@ -96,7 +134,9 @@ export async function runCheck(
     durationMs: elapsedMs(startMs),
     profile: selection.profile,
     skipped: selection.skipped,
-    failOn: options.failOn,
+    failOn: options.failOn ?? config.check.failOn,
+    config: { path: loaded.path, source: loaded.source, hash: null },
+    ruleConfig: config.check.rules,
   });
 
   const report =

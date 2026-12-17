@@ -1,3 +1,4 @@
+import type { RuleConfig } from "../../schema/config.js";
 import type { RuleDefinition } from "../registry/types.js";
 import type { ProfileName } from "../result/envelope.js";
 import type { Origin } from "../result/types.js";
@@ -55,6 +56,11 @@ export interface SelectRulesInput {
   profile: ProfileName;
   /** Repeatable `--rule` ids; empty or absent means no filter. */
   only?: readonly string[];
+  /**
+   * Per-rule config overrides. `enabled: false` excludes the rule with reason
+   * "disabled by config", unless `only` names it: an explicit `--rule` wins.
+   */
+  ruleConfig?: Readonly<Record<string, RuleConfig>>;
 }
 
 /** Raised when `--rule` names an id the registry does not know. */
@@ -94,8 +100,14 @@ export function selectRules(input: SelectRulesInput): Selection {
   for (const rule of input.rules) {
     if (!profileIncludes(input.profile, REGISTRY_ORIGIN)) {
       skipped.push({ rule, reason: `not included in profile "${input.profile}"` });
-    } else if (wanted !== undefined && !wanted.has(rule.id)) {
-      skipped.push({ rule, reason: "not selected by --rule" });
+    } else if (wanted !== undefined) {
+      if (wanted.has(rule.id)) {
+        selected.push(rule);
+      } else {
+        skipped.push({ rule, reason: "not selected by --rule" });
+      }
+    } else if (input.ruleConfig?.[rule.id]?.enabled === false) {
+      skipped.push({ rule, reason: "disabled by config" });
     } else {
       selected.push(rule);
     }

@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RVT configuration v1",
+  "description": "Project configuration for RVT, read from rvt.config.json. RVT never writes this file.",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "version"
+  ],
+  "properties": {
+    "$schema": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "version": {
+      "const": 1,
+      "type": "number"
+    },
+    "ignore": {
+      "additionalProperties": false,
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      }
+    },
+    "check": {
+      "additionalProperties": false,
+      "type": "object",
+      "properties": {
+        "profile": {
+          "anyOf": [
+            {
+              "const": "quick",
+              "type": "string"
+            },
+            {
+              "const": "ci",
+              "type": "string"
+            },
+            {
+              "const": "release",
+              "type": "string"
+            }
+          ]
+        },
+        "failOn": {
+          "anyOf": [
+            {
+              "const": "info",
+              "type": "string"
+            },
+            {
+              "const": "low",
+              "type": "string"
+            },
+            {
+              "const": "medium",
+              "type": "string"
+            },
+            {
+              "const": "high",
+              "type": "string"
+            },
+            {
+              "const": "critical",
+              "type": "string"
+            }
+          ]
+        },
+        "rules": {
+          "additionalProperties": false,
+          "type": "object",
+          "patternProperties": {
+            "^RVT-[A-Z]+-[0-9]{3}$": {
+              "additionalProperties": false,
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "severity": {
+                  "anyOf": [
+                    {
+                      "const": "info",
+                      "type": "string"
+                    },
+                    {
+                      "const": "low",
+                      "type": "string"
+                    },
+                    {
+                      "const": "medium",
+                      "type": "string"
+                    },
+                    {
+                      "const": "high",
+                      "type": "string"
+                    },
+                    {
+                      "const": "critical",
+                      "type": "string"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

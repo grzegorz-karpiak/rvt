@@ -60,6 +60,18 @@ export interface SyncOptions {
   noConfig: boolean;
 }
 
+/** `rvt tools` reads the config to describe readiness, so it needs root and config flags. */
+export interface ToolsOptions {
+  root: string;
+  format: OutputFormat;
+  output?: string;
+  color: ColorMode;
+  /** `--config <path>`; undefined means the default project file. */
+  configPath?: string;
+  /** `--no-config`: ignore the project config entirely. */
+  noConfig: boolean;
+}
+
 /** `rvt rules` reads the static registry, so it has no root or check options. */
 export interface RulesOptions {
   format: OutputFormat;
@@ -180,6 +192,11 @@ export function addSyncOptions(command: Command): Command {
   );
 }
 
+/** Registers what `rvt tools` accepts: the shared report options plus config. */
+export function addToolsOptions(command: Command): Command {
+  return addConfigOptions(addReportOptions(command));
+}
+
 /** Registers what `rvt rules` accepts: how to print, not where to read. */
 export function addRulesOptions(command: Command): Command {
   return command
@@ -246,6 +263,20 @@ export function resolveSyncOptions(command: Command): SyncOptions {
     ignore: resolveOption<string[]>(command, "ignore"),
     noConfig: explicitOption<boolean>(command, "noConfig") === false,
     ...(configPath === undefined ? {} : { configPath }),
+  };
+}
+
+/** Reads the effective tools options; root-level `--format`/`--color`/config flags still apply. */
+export function resolveToolsOptions(command: Command): ToolsOptions {
+  const configPath = explicitOption<string>(command, "config");
+  const output = resolveOption<string | undefined>(command, "output");
+  return {
+    root: resolveOption<string>(command, "root"),
+    format: resolveOption<OutputFormat>(command, "format"),
+    color: resolveOption<ColorMode>(command, "color"),
+    noConfig: explicitOption<boolean>(command, "noConfig") === false,
+    ...(configPath === undefined ? {} : { configPath }),
+    ...(output === undefined ? {} : { output }),
   };
 }
 

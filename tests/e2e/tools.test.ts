@@ -1,0 +1,274 @@
+import { execFile } from "node:child_process";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { afterAll, describe, expect, it } from "vitest";
+import type { ToolReport } from "../../src/core/registry/tools.js";
+
+const execFileAsync = promisify(execFile);
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const bin = path.join(repoRoot, "bin", "rvt.js");
+const isWindows = process.platform === "win32";
+
+interface RunResult {
+  stdout: string;
+  stderr: string;
+  exitCode: number;
+}
+
+async function run(args: string[], env?: NodeJS.ProcessEnv): Promise<RunResult> {
+  try {
+    const { stdout, stderr } = await execFileAsync(process.execPath, [bin, ...args], {
+      cwd: repoRoot,
+      ...(env === undefined ? {} : { env: { ...process.env, ...env } }),
+    });
+    return { stdout, stderr, exitCode: 0 };
+  } catch (error) {
+    const failure = error as { stdout?: string; stderr?: string; code?: number | string };
+    return {
+      stdout: failure.stdout ?? "",
+      stderr: failure.stderr ?? "",
+      exitCode: typeof failure.code === "number" ? failure.code : -1,
+    };
+  }
+}
+
+const created: string[] = [];
+
+/** Writes a temporary project; the shared fixtures are never mutated. */
+async function project(files: Record<string, unknown>): Promise<string> {
+  const root = await mkdtemp(path.join(os.tmpdir(), "rvt-tools-e2e-"));
+  created.push(root);
+  for (const [name, content] of Object.entries(files)) {
+    const file = path.join(root, name);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(
+      file,
+      typeof content === "string" ? content : `${JSON.stringify(content, null, 2)}\n`,
+      "utf8",
+    );
+  }
+  return root;
+}
+
+/** Writes an executable fake `knip` and returns its directory. */
+async function fakeTool(
+  directory: string,
+  options: { version?: string; exitCode?: number } = {},
+): Promise<string> {
+  const { version = "5.0.0", exitCode = 0 } = options;
+  await mkdir(directory, { recursive: true });
+  if (isWindows) {
+    await writeFile(
+      path.join(directory, "knip.cmd"),
+      `@echo off\r\necho ${version}\r\nexit /b ${exitCode}\r\n`,
+      "utf8",
+    );
+  } else {
+    const file = path.join(directory, "knip");
+    await writeFile(file, `#!/bin/sh\necho "${version}"\nexit ${exitCode}\n`, "utf8");
+    await chmod(file, 0o755);
+  }
+  return directory;
+}
+
+async function writeConfig(root: string, config: unknown): Promise<void> {
+  await writeFile(
+    path.join(root, "rvt.config.json"),
+    `${JSON.stringify(config, null, 2)}\n`,
+    "utf8",
+  );
+}
+
+function first<T>(items: readonly T[]): T {
+  const [item] = items;
+  if (item === undefined) {
+    throw new Error("expected at least one item");
+  }
+  return item;
+}
+
+function parseReports(stdout: string): ToolReport[] {
+  return JSON.parse(stdout) as ToolReport[];
+}
+
+afterAll(async () => {
+  await Promise.all(created.map((root) => rm(root, { recursive: true, force: true })));
+});
+
+describe("rvt tools", () => {
+  it("lists a configured tool with path, version, range and profiles", async () => {
+    const root = await project({
+      "rvt.config.json": { version: 1, tools: { knip: { path: "bin/knip" } } },
+    });
+    await fakeTool(path.join(root, "bin"));
+
+    const result = await run(["tools", "list", "--root", root, "--color", "never"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(result.stdout).toContain("Knip");
+    expect(result.stdout).toContain("activation=auto");
+    expect(result.stdout).toContain("status=available");
+    expect(result.stdout).toContain("version=5.0.0");
+    expect(result.stdout).toContain("supported=>=5");
+    expect(result.stdout).toContain("profiles=ci, release");
+    expect(result.stdout).toContain("docs/tools/knip.md");
+  });
+
+  it("emits one bare JSON document with the contract keys", async () => {
+    const root = await project({
+      "rvt.config.json": { version: 1, tools: { knip: { path: "bin/knip" } } },
+    });
+    await fakeTool(path.join(root, "bin"));
+
+    const result = await run(["tools", "list", "--root", root, "--format", "json"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toBe("");
+    const report = first(parseReports(result.stdout));
+    expect(Object.keys(report).sort()).toEqual(
+      [
+        "activation",
+        "displayName",
+        "documentationPath",
+        "id",
+        "path",
+        "profiles",
+        "status",
+        "supportedRange",
+        "version",
+      ].sort(),
+    );
+    expect(report.id).toBe("knip");
+    expect(report.status).toBe("available");
+    expect(report.version).toBe("5.0.0");
+    const expectedPath = path.join(root, "bin", isWindows ? "knip.cmd" : "knip");
+    expect(report.path?.toLowerCase()).toBe(expectedPath.toLowerCase());
+  });
+
+  it("reports a missing tool and exits 2 only when it is required", async () => {
+    const root = await project({
+      "rvt.config.json": { version: 1, tools: { knip: { path: "bin/knip" } } },
+    });
+
+    const auto = await run(["tools", "check", "--root", root, "--color", "never"]);
+    expect(auto.exitCode).toBe(0);
+    expect(auto.stdout).toContain("status=unavailable");
+    expect(auto.stdout).toContain("not found");
+
+    await writeConfig(root, {
+      version: 1,
+      tools: { knip: { enabled: "required", path: "bin/knip" } },
+    });
+    const required = await run(["tools", "check", "--root", root, "--color", "never"]);
+    expect(required.exitCode).toBe(2);
+    expect(required.stdout).toContain("status=unavailable");
+  });
+
+  it("marks a disabled tool as skipped, never as a pass", async () => {
+    const root = await project({
+      "rvt.config.json": { version: 1, tools: { knip: { enabled: "disabled" } } },
+    });
+
+    const result = await run(["tools", "check", "--root", root, "--color", "never"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("activation=disabled");
+    expect(result.stdout).toContain("status=skipped");
+    expect(result.stdout).not.toContain("status=available");
+  });
+
+  it("reports an unsupported version and exits 2 only when it is required", async () => {
+    const root = await project({
+      "rvt.config.json": { version: 1, tools: { knip: { path: "bin/knip" } } },
+    });
+    await fakeTool(path.join(root, "bin"), { version: "4.9.0" });
+
+    const auto = await run(["tools", "check", "--root", root, "--color", "never"]);
+    expect(auto.exitCode).toBe(0);
+    expect(auto.stdout).toContain("status=unsupported");
+    expect(auto.stdout).toContain("outside the supported range");
+
+    await writeConfig(root, {
+      version: 1,
+      tools: { knip: { enabled: "required", path: "bin/knip" } },
+    });
+    const required = await run(["tools", "check", "--root", root, "--color", "never"]);
+    expect(required.exitCode).toBe(2);
+  });
+
+  it("treats a failing version probe as unavailable", async () => {
+    const root = await project({
+      "rvt.config.json": { version: 1, tools: { knip: { path: "bin/knip" } } },
+    });
+    await fakeTool(path.join(root, "bin"), { exitCode: 3 });
+
+    const result = await run(["tools", "list", "--root", root, "--color", "never"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("status=unavailable");
+    expect(result.stdout).toContain("exited with code 3");
+  });
+
+  it("discovers the executable on PATH when no path is configured", async () => {
+    const root = await project({});
+    const toolDir = await fakeTool(path.join(root, "tool-bin"));
+    const env = { PATH: `${toolDir}${path.delimiter}${process.env.PATH ?? ""}` };
+
+    const result = await run(
+      ["tools", "list", "--root", root, "--no-config", "--color", "never"],
+      env,
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("status=available");
+    expect(result.stdout).toContain("version=5.0.0");
+  });
+
+  it("refuses the SARIF format instead of printing a different report", async () => {
+    const root = await project({});
+
+    const result = await run(["tools", "list", "--root", root, "--format", "sarif"]);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("--format sarif is not available yet");
+  });
+
+  it("writes the JSON report atomically to --output", async () => {
+    const root = await project({
+      "rvt.config.json": { version: 1, tools: { knip: { path: "bin/knip" } } },
+    });
+    await fakeTool(path.join(root, "bin"));
+    const output = path.join(root, "tools.json");
+
+    const result = await run([
+      "tools",
+      "list",
+      "--root",
+      root,
+      "--format",
+      "json",
+      "--output",
+      output,
+    ]);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain(`Report written to ${output}`);
+    const reports = parseReports(await readFile(output, "utf8"));
+    expect(first(reports).status).toBe("available");
+  });
+
+  it("fails with exit 2 on an invalid config instead of using defaults", async () => {
+    const root = await project({ "rvt.config.json": "{ not json" });
+
+    const result = await run(["tools", "list", "--root", root]);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("invalid configuration");
+  });
+});

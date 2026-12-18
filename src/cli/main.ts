@@ -5,6 +5,7 @@ import { type InitCommandOptions, runInit } from "./commands/init.js";
 import { type RulesCommandOptions, runRulesList, runRulesShow } from "./commands/rules.js";
 import { runStack, type StackCommandOptions } from "./commands/stack.js";
 import { runSync, type SyncCommandOptions } from "./commands/sync.js";
+import { runToolsCheck, runToolsList, type ToolsCommandOptions } from "./commands/tools.js";
 import { EXIT_INCOMPLETE, EXIT_OK } from "./exit.js";
 import {
   addGlobalOptions,
@@ -12,11 +13,13 @@ import {
   addRulesOptions,
   addStackOptions,
   addSyncOptions,
+  addToolsOptions,
   resolveGlobalOptions,
   resolveInitOptions,
   resolveRulesOptions,
   resolveStackOptions,
   resolveSyncOptions,
+  resolveToolsOptions,
 } from "./options.js";
 import { resolveColor } from "./output.js";
 
@@ -30,6 +33,8 @@ interface CommandHandlers {
   onSync(command: Command): Promise<void>;
   onRulesList(command: Command): Promise<void>;
   onRulesShow(id: string, command: Command): Promise<void>;
+  onToolsList(command: Command): Promise<void>;
+  onToolsCheck(command: Command): Promise<void>;
 }
 
 function buildProgram(handlers: CommandHandlers): Command {
@@ -74,6 +79,20 @@ function buildProgram(handlers: CommandHandlers): Command {
     await handlers.onRulesShow(id, command);
   });
 
+  const tools = program.command("tools").description("inspect external tool readiness");
+  addToolsOptions(
+    tools.command("list").description("list external tools and their readiness"),
+  ).action(async (_options: unknown, command: Command) => {
+    await handlers.onToolsList(command);
+  });
+  addToolsOptions(
+    tools
+      .command("check")
+      .description("check external tools; exit 2 when a required tool is not ready"),
+  ).action(async (_options: unknown, command: Command) => {
+    await handlers.onToolsCheck(command);
+  });
+
   return program;
 }
 
@@ -112,6 +131,15 @@ function rulesOptions(command: Command): RulesCommandOptions {
   };
 }
 
+function toolsOptions(command: Command): ToolsCommandOptions {
+  const options = resolveToolsOptions(command);
+  return {
+    ...options,
+    color: resolveColor(options.color, { isTTY: process.stdout.isTTY, env: process.env }),
+    rvtVersion: version,
+  };
+}
+
 /**
  * Runs the CLI. Returns the process exit code instead of calling
  * `process.exit()` so it stays testable and `bin/rvt.js` owns the exit.
@@ -136,6 +164,12 @@ export async function main(argv: string[]): Promise<number> {
     },
     async onRulesShow(id, command) {
       exitCode = await runRulesShow(id, rulesOptions(command));
+    },
+    async onToolsList(command) {
+      exitCode = await runToolsList(toolsOptions(command));
+    },
+    async onToolsCheck(command) {
+      exitCode = await runToolsCheck(toolsOptions(command));
     },
   });
 

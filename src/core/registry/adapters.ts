@@ -1,0 +1,59 @@
+import type { ProcessResult, ProcessSpec } from "../../process/exec.js";
+import type { Finding } from "../result/types.js";
+import type { StackModel } from "../stack/model.js";
+
+/** Everything an adapter needs to build one invocation; the tool is already resolved. */
+export interface AdapterContext {
+  /** Absolute, normalized repository root; also the process working directory. */
+  root: string;
+  stack: StackModel;
+  /** The tool as discovered: available and version-checked, never a guess. */
+  tool: {
+    id: "knip";
+    path: string;
+    version: string;
+  };
+  /** Effective timeout: configuration wins over the tool default. */
+  timeoutMs: number;
+}
+
+/** A parse either yields contract-v1 findings or a typed operational error. */
+export type AdapterParseResult =
+  | { ok: true; findings: Finding[]; note?: string }
+  | { ok: false; code: "RVT_PARSE_ERROR"; message: string; hint?: string };
+
+/** How one external tool integration invokes and interprets its tool. */
+export interface AdapterDefinition {
+  id: string;
+  displayName: string;
+  /** Check id used in the report, e.g. "tool:knip". */
+  checkId: string;
+  toolId: "knip";
+  /** Whether the detected stack makes this adapter worth running. */
+  applicability(stack: StackModel): boolean;
+  /** Builds a shell-free process spec; arguments are always an array. */
+  buildInvocation(context: AdapterContext): ProcessSpec;
+  /** Interprets exit code and output together; 0/1 has no universal meaning. */
+  parse(input: { stdout: string; stderr: string; process: ProcessResult }): AdapterParseResult;
+  defaultTimeoutMs: number;
+  docs: string;
+}
+
+/**
+ * Every adapter RVT ships, in report order. The Knip adapter registers itself
+ * when it lands (S5-06); the registry stays free of tool specifics until then.
+ */
+export const BUILTIN_ADAPTERS: readonly AdapterDefinition[] = [];
+
+export function listAdapters(): readonly AdapterDefinition[] {
+  return BUILTIN_ADAPTERS;
+}
+
+export function getAdapter(id: string): AdapterDefinition | undefined {
+  return BUILTIN_ADAPTERS.find((adapter) => adapter.id === id);
+}
+
+/** Adapters that integrate a given tool, in report order. */
+export function getAdaptersForTool(toolId: AdapterDefinition["toolId"]): AdapterDefinition[] {
+  return BUILTIN_ADAPTERS.filter((adapter) => adapter.toolId === toolId);
+}

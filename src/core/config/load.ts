@@ -130,7 +130,7 @@ export function validateConfig(value: unknown, root: string): ConfigIssue[] {
   }
 
   (config.ignore?.paths ?? []).forEach((entry, index) => {
-    if (path.isAbsolute(entry) || !isInsideRoot(root, path.resolve(root, entry))) {
+    if (escapesRoot(root, entry)) {
       issues.push({
         pointer: `/ignore/paths/${index}`,
         message: `path "${entry}" escapes the project root`,
@@ -138,6 +138,15 @@ export function validateConfig(value: unknown, root: string): ConfigIssue[] {
       });
     }
   });
+
+  const toolPath = config.tools?.knip?.path;
+  if (toolPath !== undefined && escapesRoot(root, toolPath)) {
+    issues.push({
+      pointer: "/tools/knip/path",
+      message: `path "${toolPath}" escapes the project root`,
+      hint: 'Use a path relative to the project root without ".." segments.',
+    });
+  }
 
   return issues;
 }
@@ -158,6 +167,11 @@ function defaults(): LoadConfigResult {
 
 function fail(pointer: string, message: string, hint: string): LoadConfigResult {
   return { ok: false, issues: [{ pointer, message, hint }] };
+}
+
+/** True when a config path is absolute or resolves outside the root (no symlink resolution). */
+function escapesRoot(root: string, entry: string): boolean {
+  return path.isAbsolute(entry) || !isInsideRoot(root, path.resolve(root, entry));
 }
 
 /** True when `candidate` is the root itself or a path below it (no symlink resolution). */

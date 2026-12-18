@@ -38,6 +38,34 @@ export const CheckConfigSchema = Type.Object(
 );
 export type CheckConfig = Static<typeof CheckConfigSchema>;
 
+/** Tool activation: `auto` (default), `required` or `disabled`; booleans are documented aliases. */
+export const ToolActivationSchema = Type.Union([
+  Type.Literal("auto"),
+  Type.Literal("required"),
+  Type.Literal("disabled"),
+  Type.Boolean(),
+]);
+export type ToolActivation = Static<typeof ToolActivationSchema>;
+
+/** Knip settings: activation, executable path, profiles that include it and its timeout. */
+export const KnipToolConfigSchema = Type.Object(
+  {
+    enabled: Type.Optional(ToolActivationSchema),
+    path: Type.Optional(Type.String({ minLength: 1 })),
+    profiles: Type.Optional(Type.Array(ProfileNameSchema, { minItems: 1, uniqueItems: true })),
+    timeoutMs: Type.Optional(Type.Integer({ minimum: 1, maximum: 3_600_000 })),
+  },
+  { additionalProperties: false },
+);
+export type KnipToolConfig = Static<typeof KnipToolConfigSchema>;
+
+/** External tools; the section is additive to v1, so configs without it stay valid. */
+export const ToolsConfigSchema = Type.Object(
+  { knip: Type.Optional(KnipToolConfigSchema) },
+  { additionalProperties: false },
+);
+export type ToolsConfig = Static<typeof ToolsConfigSchema>;
+
 /** `rvt.config.json` v1. Strict at every level: unknown keys are errors, not guesses. */
 export const ConfigFileSchema = Type.Object(
   {
@@ -45,6 +73,7 @@ export const ConfigFileSchema = Type.Object(
     version: Type.Literal(1),
     ignore: Type.Optional(IgnoreConfigSchema),
     check: Type.Optional(CheckConfigSchema),
+    tools: Type.Optional(ToolsConfigSchema),
   },
   { additionalProperties: false },
 );

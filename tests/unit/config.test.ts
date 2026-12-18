@@ -6,9 +6,9 @@ import { defaultConfig, mergeConfig } from "../../src/core/config/defaults.js";
 import {
   CONFIG_FILE_NAME,
   type ConfigIssue,
+  formatConfigIssues,
   type LoadConfigOptions,
   type LoadConfigResult,
-  formatConfigIssues,
   loadConfig,
 } from "../../src/core/config/load.js";
 
@@ -45,6 +45,9 @@ describe("defaultConfig", () => {
     expect(defaultConfig()).toEqual({
       ignore: { paths: [] },
       check: { profile: "quick", failOn: "high", rules: {} },
+      tools: {
+        knip: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 300_000 },
+      },
     });
   });
 
@@ -56,6 +59,9 @@ describe("defaultConfig", () => {
     expect(defaultConfig()).toEqual({
       ignore: { paths: [] },
       check: { profile: "quick", failOn: "high", rules: {} },
+      tools: {
+        knip: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 300_000 },
+      },
     });
   });
 });
@@ -75,6 +81,7 @@ describe("mergeConfig", () => {
           failOn: "critical",
           rules: { "RVT-PKG-001": { enabled: false }, "RVT-WS-001": { severity: "low" } },
         },
+        tools: { knip: { enabled: false, timeoutMs: 1_000 } },
       }),
     ).toEqual({
       ignore: { paths: ["dist", "coverage"] },
@@ -82,6 +89,14 @@ describe("mergeConfig", () => {
         profile: "ci",
         failOn: "critical",
         rules: { "RVT-PKG-001": { enabled: false }, "RVT-WS-001": { severity: "low" } },
+      },
+      tools: {
+        knip: {
+          enabled: "disabled",
+          path: null,
+          profiles: ["ci", "release"],
+          timeoutMs: 1_000,
+        },
       },
     });
   });
@@ -110,7 +125,13 @@ describe("loadConfig", () => {
 
     expect(await load()).toEqual({
       ok: true,
-      config: { ignore: { paths: [] }, check: { profile: "ci", failOn: "high", rules: {} } },
+      config: {
+        ignore: { paths: [] },
+        check: { profile: "ci", failOn: "high", rules: {} },
+        tools: {
+          knip: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 300_000 },
+        },
+      },
       source: "project",
       path: file,
     });

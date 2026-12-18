@@ -1,8 +1,8 @@
 import { Value } from "@sinclair/typebox/value";
 import { describe, expect, it } from "vitest";
 import {
-  ConfigFileSchema,
   type ConfigFile,
+  ConfigFileSchema,
   renderConfigJsonSchema,
 } from "../../src/schema/config.js";
 
@@ -35,8 +35,25 @@ describe("config schema v1", () => {
           "RVT-PKG-002": {},
         },
       },
+      tools: {
+        knip: {
+          enabled: "required",
+          path: "node_modules/.bin/knip",
+          profiles: ["ci", "release"],
+          timeoutMs: 600_000,
+        },
+      },
     };
     expect(Value.Check(ConfigFileSchema, config)).toBe(true);
+  });
+
+  it("accepts boolean tool activation aliases", () => {
+    expect(Value.Check(ConfigFileSchema, { version: 1, tools: { knip: { enabled: true } } })).toBe(
+      true,
+    );
+    expect(Value.Check(ConfigFileSchema, { version: 1, tools: { knip: { enabled: false } } })).toBe(
+      true,
+    );
   });
 
   describe("rejects malformed configs", () => {
@@ -63,6 +80,17 @@ describe("config schema v1", () => {
         "an unknown rule severity",
         { version: 1, check: { rules: { "RVT-PKG-001": { severity: "blocker" } } } },
       ],
+      ["an unknown tool", { version: 1, tools: { trivy: {} } }],
+      ["an unknown knip key", { version: 1, tools: { knip: { install: true } } }],
+      ["an invalid tool activation", { version: 1, tools: { knip: { enabled: "always" } } }],
+      ["a numeric tool activation", { version: 1, tools: { knip: { enabled: 1 } } }],
+      ["an empty tool profiles list", { version: 1, tools: { knip: { profiles: [] } } }],
+      ["an unknown profile in tools", { version: 1, tools: { knip: { profiles: ["fast"] } } }],
+      ["a duplicate profile in tools", { version: 1, tools: { knip: { profiles: ["ci", "ci"] } } }],
+      ["a zero tool timeout", { version: 1, tools: { knip: { timeoutMs: 0 } } }],
+      ["a tool timeout above the guard", { version: 1, tools: { knip: { timeoutMs: 3_600_001 } } }],
+      ["a fractional tool timeout", { version: 1, tools: { knip: { timeoutMs: 1.5 } } }],
+      ["an empty tool path", { version: 1, tools: { knip: { path: "" } } }],
     ];
 
     for (const [name, value] of cases) {

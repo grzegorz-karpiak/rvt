@@ -1,4 +1,6 @@
 import type { RuleConfig } from "../../schema/config.js";
+import type { EffectiveConfig } from "../config/defaults.js";
+import type { AdapterDefinition } from "../registry/adapters.js";
 import type { RuleDefinition } from "../registry/types.js";
 import type { ProfileName } from "../result/envelope.js";
 import type { Origin } from "../result/types.js";
@@ -114,4 +116,51 @@ export function selectRules(input: SelectRulesInput): Selection {
   }
 
   return { profile: input.profile, selected, skipped };
+}
+
+/** A tool excluded from the run; the report shows it as `skipped` with a reason. */
+export interface SkippedTool {
+  adapter: AdapterDefinition;
+  reason: string;
+}
+
+export interface ToolSelection {
+  tools: AdapterDefinition[];
+  skippedTools: SkippedTool[];
+}
+
+export interface SelectToolsInput {
+  adapters: readonly AdapterDefinition[];
+  profile: ProfileName;
+  /** Effective per-tool settings after the defaults merge. */
+  tools: EffectiveConfig["tools"];
+}
+
+/**
+ * Splits the adapter registry into the tools to run and the tools excluded by
+ * the profile, `tools.<id>.profiles` or activation. Like rules, nothing is
+ * dropped: every excluded tool carries a deterministic reason for the report,
+ * in registry order.
+ */
+export function selectTools(input: SelectToolsInput): ToolSelection {
+  const tools: AdapterDefinition[] = [];
+  const skippedTools: SkippedTool[] = [];
+
+  for (const adapter of input.adapters) {
+    const settings = input.tools[adapter.toolId];
+    if (!profileIncludes(input.profile, "tool")) {
+      skippedTools.push({ adapter, reason: `not included in profile "${input.profile}"` });
+    } else if (settings.enabled === "disabled") {
+      skippedTools.push({ adapter, reason: "disabled by configuration" });
+    } else if (!settings.profiles.includes(input.profile)) {
+      skippedTools.push({
+        adapter,
+        reason: `not included in profile "${input.profile}" by tools.${adapter.toolId}.profiles`,
+      });
+    } else {
+      tools.push(adapter);
+    }
+  }
+
+  return { tools, skippedTools };
 }

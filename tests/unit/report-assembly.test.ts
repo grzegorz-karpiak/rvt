@@ -1,11 +1,14 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { knipAdapter } from "../../src/adapters/knip/index.js";
 import { pkg001ManifestRule } from "../../src/checks/package/pkg-001-manifest.js";
 import type { RuleDefinition, RuleOutcome } from "../../src/core/registry/types.js";
 import { type AssembleInput, assembleReport } from "../../src/core/report/assemble.js";
 import { validateResultEnvelope } from "../../src/core/result/envelope.js";
-import type { Finding } from "../../src/core/result/types.js";
+import type { CheckExecution, Finding } from "../../src/core/result/types.js";
+import type { ToolRun } from "../../src/core/scheduler/execute.js";
+import type { SkippedTool } from "../../src/core/scheduler/select.js";
 import { detectStack } from "../../src/core/stack/detect.js";
 import type { StackModel } from "../../src/core/stack/model.js";
 
@@ -286,5 +289,110 @@ describe("assembleReport", () => {
     expect(envelope.run.status).toBe("passed_with_warnings");
     expect(envelope.run.exitCode).toBe(0);
     expect(validateResultEnvelope(envelope)).toEqual([]);
+  });
+});
+
+function toolExecution(overrides: Partial<CheckExecution> = {}): CheckExecution {
+  return {
+    checkId: "tool:knip",
+    kind: "tool",
+    status: "passed",
+    scope: { type: "repository" },
+    findings: [],
+    durationMs: 5,
+    tool: { name: "knip", version: "6.0.0" },
+    ...overrides,
+  };
+}
+
+function toolRun(overrides: Partial<CheckExecution> = {}): ToolRun {
+  return { adapter: knipAdapter, execution: toolExecution(overrides) };
+}
+
+describe("assembleReport with tool checks", () => {
+  it("orders tool checks after the built-in rules", () => {
+    const envelope = assembleReport({
+      ...baseInput,
+      runs: [run(pkg001ManifestRule, { findings: [] })],
+      toolRuns: [toolRun()],
+    });
+
+    expect(envelope.checks.map((check) => check.checkId)).toEqual([
+      "builtin:RVT-PKG-001",
+      "tool:knip",
+    ]);
+    expect(envelope.checks[1]?.kind).toBe("tool");
+    expect(validateResultEnvelope(envelope)).toEqual([]);
+  });
+
+  it("renders an excluded tool as skipped with its reason", () => {
+    const skippedTools: SkippedTool[] = [
+      { adapter: knipAdapter, reason: 'not included in profile "quick"' },
+    ];
+    const envelope = assembleReport({ ...baseInput, skippedTools });
+
+    expect(envelope.checks).toEqual([
+      {
+        checkId: "tool:knip",
+        kind: "tool",
+        status: "skipped",
+        scope: { type: "repository" },
+        reason: 'not included in profile "quick"',
+        findings: [],
+        durationMs: 0,
+      },
+    ]);
+    expect(envelope.run.status).toBe("passed_with_warnings");
+    expect(envelope.run.exitCode).toBe(0);
+    expect(validateResultEnvelope(envelope)).toEqual([]);
+  });
+
+  it("makes the run incomplete when a required tool is unavailable", () => {
+    const envelope = assembleReport({
+      ...baseInput,
+      toolRuns: [
+        toolRun({
+          status: "unavailable",
+          reason: "Knip executable not found on PATH",
+        }),
+      ],
+      requiredChecks: ["tool:knip"],
+    });
+
+    expect(envelope.checks[0]?.status).toBe("unavailable");
+    expect(envelope.run.status).toBe("incomplete");
+    expect(envelope.run.exitCode).toBe(2);
+    expect(validateResultEnvelope(envelope)).toEqual([]);
+  });
+
+  it("does not penalize a required tool that answered", () => {
+    const envelope = assembleReport({
+      ...baseInput,
+      toolRuns: [toolRun()],
+      requiredChecks: ["tool:knip"],
+    });
+
+    expect(envelope.run.status).toBe("passed");
+    expect(envelope.run.exitCode).toBe(0);
+  });
+
+  it("sorts tool findings with the rest of the report", () => {
+    const low = finding({ severity: "low", title: "Low tool finding" });
+    const high = finding({ severity: "high", title: "High tool finding" });
+    const envelope = assembleReport({
+      ...baseInput,
+      toolRuns: [toolRun({ status: "failed", findings: [low, high] })],
+    });
+
+    expect(envelope.findings.map((entry) => entry.title)).toEqual([
+      "High tool finding",
+      "Low tool finding",
+    ]);
+    expect(envelope.checks[0]?.findings.map((entry) => entry.title)).toEqual([
+      "High tool finding",
+      "Low tool finding",
+    ]);
+    expect(envelope.run.status).toBe("blocked");
+    expect(envelope.run.exitCode).toBe(1);
   });
 });

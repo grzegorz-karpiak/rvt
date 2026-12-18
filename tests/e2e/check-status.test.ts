@@ -52,18 +52,30 @@ async function runBoth(args: string[]): Promise<{ terminal: RunResult; envelope:
 }
 
 describe("rvt check statuses", () => {
-  it("reports an all-passed run for a healthy monorepo", async () => {
+  it("reports a healthy monorepo with no failures", async () => {
     const { terminal, envelope } = await runBoth(["check", "--root", monorepo]);
 
     expect(terminal.exitCode).toBe(0);
     expect(terminal.stderr).toBe("");
-    expect(terminal.stdout).toContain(`Checks: ${listRules().length} passed`);
-    expect(terminal.stdout).toContain("Result: PASSED");
-    expect(terminal.stdout).not.toContain("SKIPPED");
+    expect(terminal.stdout).toContain(`Checks: ${listRules().length} passed, 1 skipped`);
+    // The only warning is the profile-excluded tool: quick is built-ins only.
+    expect(terminal.stdout).toContain('SKIPPED  tool:knip  not included in profile "quick"');
+    expect(terminal.stdout).toContain("Result: PASSED WITH WARNINGS");
     expect(terminal.stdout).not.toContain("NOT APPLICABLE");
 
-    expect(envelope.run).toMatchObject({ profile: "quick", status: "passed", exitCode: 0 });
-    expect(envelope.checks.every((check) => check.status === "passed")).toBe(true);
+    expect(envelope.run).toMatchObject({
+      profile: "quick",
+      status: "passed_with_warnings",
+      exitCode: 0,
+    });
+    expect(
+      envelope.checks
+        .filter((check) => check.kind === "builtin")
+        .every((check) => check.status === "passed"),
+    ).toBe(true);
+    expect(envelope.checks.find((check) => check.checkId === "tool:knip")).toMatchObject({
+      status: "skipped",
+    });
   });
 
   it("renders a failed check with its findings as a warning below the threshold", async () => {
@@ -93,15 +105,22 @@ describe("rvt check statuses", () => {
     expect(terminal.exitCode).toBe(0);
     expect(terminal.stderr).toBe("");
     expect(terminal.stdout).toContain("1 passed");
-    expect(terminal.stdout).toContain(`${listRules().length - 1} skipped`);
+    // Every registry rule except the selected one, plus the profile-excluded tool.
+    expect(terminal.stdout).toContain(`Checks: 1 passed, ${listRules().length} skipped`);
     expect(terminal.stdout).toContain("SKIPPED  builtin:RVT-PKG-002  not selected by --rule");
+    expect(terminal.stdout).toContain("SKIPPED  tool:knip");
     expect(terminal.stdout).toContain("Result: PASSED WITH WARNINGS");
 
     // Excluded rules never disappear: every registry rule appears exactly once.
-    expect(envelope.checks).toHaveLength(listRules().length);
-    const skipped = envelope.checks.filter((check) => check.status === "skipped");
+    expect(envelope.checks).toHaveLength(listRules().length + 1);
+    const skipped = envelope.checks.filter(
+      (check) => check.kind === "builtin" && check.status === "skipped",
+    );
     expect(skipped).toHaveLength(listRules().length - 1);
     expect(skipped.every((check) => check.reason === "not selected by --rule")).toBe(true);
+    expect(envelope.checks.find((check) => check.checkId === "tool:knip")).toMatchObject({
+      status: "skipped",
+    });
     expect(
       envelope.checks.some(
         (check) => check.checkId === "builtin:RVT-PKG-001" && check.status === "passed",
@@ -109,7 +128,7 @@ describe("rvt check statuses", () => {
     ).toBe(true);
   });
 
-  it("marks RVT-WS-001 not applicable without turning the run into a warning", async () => {
+  it("marks RVT-WS-001 not applicable without failing the run", async () => {
     const { terminal, envelope } = await runBoth(["check", "--root", basicTs]);
 
     expect(terminal.exitCode).toBe(0);
@@ -118,15 +137,18 @@ describe("rvt check statuses", () => {
     expect(terminal.stdout).toContain(
       "NOT APPLICABLE  builtin:RVT-WS-001  no workspace declaration detected",
     );
-    expect(terminal.stdout).toContain("Result: PASSED");
-    expect(terminal.stdout).not.toContain("PASSED WITH WARNINGS");
+    // The warning comes from the profile-excluded tool, not from not_applicable
+    // (the policy itself is covered by the report-assembly unit tests).
+    expect(terminal.stdout).toContain("Result: PASSED WITH WARNINGS");
+    expect(terminal.stdout).toContain("SKIPPED  tool:knip");
 
-    expect(envelope.run).toMatchObject({ status: "passed", exitCode: 0 });
+    expect(envelope.run).toMatchObject({ status: "passed_with_warnings", exitCode: 0 });
     expect(envelope.checks.find((check) => check.checkId === "builtin:RVT-WS-001")).toMatchObject({
       status: "not_applicable",
       reason: "no workspace declaration detected",
     });
     expect(envelope.summary.checks.byStatus.not_applicable).toBe(1);
+    expect(envelope.summary.checks.byStatus.skipped).toBe(1);
   });
 
   it("records the selected profile in terminal and JSON output", async () => {
@@ -134,7 +156,9 @@ describe("rvt check statuses", () => {
     expect(json.exitCode).toBe(0);
     const envelope = parseEnvelope(json.stdout);
     expect(envelope.run.profile).toBe("ci");
-    expect(envelope.checks).toHaveLength(listRules().length);
+    // Every rule plus the tool check the ci profile includes.
+    expect(envelope.checks).toHaveLength(listRules().length + 1);
+    expect(envelope.checks.find((check) => check.checkId === "tool:knip")).toBeDefined();
 
     const terminal = await run(["check", "--root", basicTs, "--profile", "release"]);
     expect(terminal.stdout).toContain("profile=release");

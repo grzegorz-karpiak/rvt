@@ -1,14 +1,22 @@
 import { CONFIG_FILE_NAME, formatConfigIssues, loadConfig } from "../../core/config/load.js";
+import { listAdapters } from "../../core/registry/adapters.js";
 import { listRules } from "../../core/registry/registry.js";
 import { assembleReport, type RuleRun } from "../../core/report/assemble.js";
 import type { ProfileName } from "../../core/result/envelope.js";
 import type { Severity } from "../../core/result/types.js";
-import { type Selection, selectRules, UnknownRuleError } from "../../core/scheduler/select.js";
+import { type ExecuteToolsResult, executeTools } from "../../core/scheduler/execute.js";
+import {
+  type Selection,
+  selectRules,
+  selectTools,
+  type ToolSelection,
+  UnknownRuleError,
+} from "../../core/scheduler/select.js";
 import { detectStack } from "../../core/stack/detect.js";
 import { InvalidIgnorePatternError, unionIgnorePatterns } from "../../core/stack/ignore.js";
 import { renderJson } from "../../reporters/json.js";
 import { renderTerminal } from "../../reporters/terminal.js";
-import { EXIT_INCOMPLETE } from "../exit.js";
+import { EXIT_INCOMPLETE, EXIT_INTERRUPTED } from "../exit.js";
 import type { OutputFormat } from "../options.js";
 import { writeReport } from "../output.js";
 
@@ -84,13 +92,16 @@ export async function runCheck(
     throw error;
   }
 
+  // One effective profile for rules and tools: the CLI wins over the config.
+  const profile = options.profile ?? config.check.profile;
+
   // Resolve the selection before touching the project: an unknown --rule id is
   // a usage error, not a verification result.
   let selection: Selection;
   try {
     selection = selectRules({
       rules: listRules(),
-      profile: options.profile ?? config.check.profile,
+      profile,
       only: options.rules,
       ruleConfig: config.check.rules,
     });
@@ -103,6 +114,12 @@ export async function runCheck(
     }
     throw error;
   }
+
+  const toolSelection: ToolSelection = selectTools({
+    adapters: listAdapters(),
+    profile,
+    tools: config.tools,
+  });
 
   const detection = await detectStack(options.root, { ignore });
   if (!detection.ok) {
@@ -125,11 +142,34 @@ export async function runCheck(
     }
   }
 
+  // Tools run after the built-in rules, with SIGINT wired to the process tree
+  // so an interrupted run is killed and reported, not left running.
+  let toolResult: ExecuteToolsResult = { runs: [], requiredChecks: [], interrupted: false };
+  if (toolSelection.tools.length > 0) {
+    const controller = new AbortController();
+    const onSigint = (): void => controller.abort();
+    process.once("SIGINT", onSigint);
+    try {
+      toolResult = await executeTools({
+        root: stack.root,
+        stack,
+        config,
+        adapters: toolSelection.tools,
+        signal: controller.signal,
+      });
+    } finally {
+      process.removeListener("SIGINT", onSigint);
+    }
+  }
+
   const envelope = assembleReport({
     rvtVersion: options.rvtVersion,
     root: stack.root,
     stack,
     runs,
+    toolRuns: toolResult.runs,
+    skippedTools: toolSelection.skippedTools,
+    requiredChecks: toolResult.requiredChecks,
     startedAt,
     durationMs: elapsedMs(startMs),
     profile: selection.profile,
@@ -159,7 +199,8 @@ export async function runCheck(
   if (options.output !== undefined) {
     streams.stderr.write(`Report written to ${options.output}\n`);
   }
-  return envelope.run.exitCode;
+  // An interrupted run wrote its partial report but cannot claim a verdict.
+  return toolResult.interrupted ? EXIT_INTERRUPTED : envelope.run.exitCode;
 }
 
 function elapsedMs(startMs: number): number {

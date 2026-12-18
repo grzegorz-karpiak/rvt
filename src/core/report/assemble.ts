@@ -1,5 +1,6 @@
 import type { RuleConfig } from "../../schema/config.js";
 import { evaluatePolicy } from "../policy/evaluate.js";
+import { listAdapters } from "../registry/adapters.js";
 import { listRules } from "../registry/registry.js";
 import type { RuleDefinition, RuleOutcome } from "../registry/types.js";
 import {
@@ -11,7 +12,8 @@ import {
 } from "../result/envelope.js";
 import { sortChecks, sortFindings } from "../result/sort.js";
 import type { CheckExecution, Finding, Severity } from "../result/types.js";
-import type { SkippedRule } from "../scheduler/select.js";
+import type { ToolRun } from "../scheduler/execute.js";
+import type { SkippedRule, SkippedTool } from "../scheduler/select.js";
 import type { StackModel } from "../stack/model.js";
 
 export interface RuleRun {
@@ -36,6 +38,12 @@ export interface AssembleInput {
   runs: readonly RuleRun[];
   /** Rules excluded by the profile, `--rule` or config; rendered as skipped executions. */
   skipped?: readonly SkippedRule[];
+  /** Tool checks that ran (or failed to run); assembled after the built-in rules. */
+  toolRuns?: readonly ToolRun[];
+  /** Tools excluded by the profile or config; rendered as skipped executions. */
+  skippedTools?: readonly SkippedTool[];
+  /** Check ids that must succeed; a required tool that did not answer makes the run incomplete. */
+  requiredChecks?: readonly string[];
   /** ISO 8601, supplied by the caller so assembly stays deterministic. */
   startedAt: string;
   durationMs: number;
@@ -53,14 +61,24 @@ export interface AssembleInput {
  * input produce byte-identical JSON.
  */
 export function assembleReport(input: AssembleInput): ResultEnvelope {
-  const order = listRules().map((rule) => builtinCheckId(rule.id));
+  const order = [
+    ...listRules().map((rule) => builtinCheckId(rule.id)),
+    ...listAdapters().map((adapter) => adapter.checkId),
+  ];
   const executions = [
     ...input.runs.map((run) => toCheckExecution(run, input.ruleConfig?.[run.rule.id]?.severity)),
     ...(input.skipped ?? []).map(toSkippedExecution),
+    ...(input.toolRuns ?? []).map(toToolExecution),
+    ...(input.skippedTools ?? []).map(toSkippedToolExecution),
   ];
   const checks = sortChecks(executions, order);
   const findings = sortFindings(checks.flatMap((check) => check.findings));
-  const policy = evaluatePolicy(checks, findings, input.failOn ?? DEFAULT_FAIL_ON);
+  const policy = evaluatePolicy(
+    checks,
+    findings,
+    input.failOn ?? DEFAULT_FAIL_ON,
+    input.requiredChecks === undefined ? {} : { requiredChecks: input.requiredChecks },
+  );
 
   return {
     schemaVersion: RESULT_SCHEMA_VERSION,
@@ -90,6 +108,23 @@ function toSkippedExecution({ rule, reason }: SkippedRule): CheckExecution {
   return {
     checkId: builtinCheckId(rule.id),
     kind: "builtin",
+    status: "skipped",
+    scope: { type: "repository" },
+    reason,
+    findings: [],
+    durationMs: 0,
+  };
+}
+
+/** Tool findings get the same stable order as rule findings. */
+function toToolExecution({ execution }: ToolRun): CheckExecution {
+  return { ...execution, findings: sortFindings(execution.findings) };
+}
+
+function toSkippedToolExecution({ adapter, reason }: SkippedTool): CheckExecution {
+  return {
+    checkId: adapter.checkId,
+    kind: "tool",
     status: "skipped",
     scope: { type: "repository" },
     reason,

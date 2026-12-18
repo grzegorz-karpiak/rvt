@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import type { EffectiveConfig, EffectiveToolConfig } from "../../src/core/config/defaults.js";
+import type { AdapterDefinition } from "../../src/core/registry/adapters.js";
 import type { RuleDefinition } from "../../src/core/registry/types.js";
 import { assembleReport } from "../../src/core/report/assemble.js";
 import { PROFILE_NAMES, validateResultEnvelope } from "../../src/core/result/envelope.js";
 import {
   PROFILE_CAPABILITIES,
   selectRules,
+  selectTools,
   UnknownRuleError,
 } from "../../src/core/scheduler/select.js";
 import type { StackModel } from "../../src/core/stack/model.js";
@@ -113,6 +116,86 @@ describe("selectRules", () => {
     const unknown = caught as UnknownRuleError;
     expect(unknown.ruleId).toBe("RVT-NOPE-999");
     expect(unknown.known).toEqual(ids(RULES));
+  });
+});
+
+function adapter(): AdapterDefinition {
+  return {
+    id: "knip",
+    displayName: "Knip",
+    checkId: "tool:knip",
+    toolId: "knip",
+    applicability: () => true,
+    buildInvocation: () => ({
+      command: "knip",
+      args: [],
+      cwd: "/repo",
+      timeoutMs: 1,
+      maxStdoutBytes: 1,
+      maxStderrBytes: 1,
+    }),
+    parse: () => ({ ok: true, findings: [] }),
+    defaultTimeoutMs: 300_000,
+    docs: "docs/tools/knip.md",
+  };
+}
+
+function toolConfig(overrides: Partial<EffectiveToolConfig> = {}): EffectiveConfig["tools"] {
+  return {
+    knip: {
+      enabled: "auto",
+      path: null,
+      profiles: ["ci", "release"],
+      timeoutMs: 300_000,
+      ...overrides,
+    },
+  };
+}
+
+describe("selectTools", () => {
+  const ADAPTERS = [adapter()];
+
+  it("excludes tools from the quick profile, like the profile capability says", () => {
+    const selection = selectTools({ adapters: ADAPTERS, profile: "quick", tools: toolConfig() });
+
+    expect(selection.tools).toEqual([]);
+    expect(selection.skippedTools).toHaveLength(1);
+    expect(selection.skippedTools[0]?.reason).toContain('"quick"');
+  });
+
+  it.each(["ci", "release"] as const)("selects Knip in the %s profile", (profile) => {
+    const selection = selectTools({ adapters: ADAPTERS, profile, tools: toolConfig() });
+
+    expect(selection.tools.map((entry) => entry.id)).toEqual(["knip"]);
+    expect(selection.skippedTools).toEqual([]);
+  });
+
+  it("skips a disabled tool with a reason even when the profile includes it", () => {
+    const selection = selectTools({
+      adapters: ADAPTERS,
+      profile: "ci",
+      tools: toolConfig({ enabled: "disabled" }),
+    });
+
+    expect(selection.tools).toEqual([]);
+    expect(selection.skippedTools[0]?.reason).toBe("disabled by configuration");
+  });
+
+  it("honours tools.knip.profiles as a second profile filter", () => {
+    const selection = selectTools({
+      adapters: ADAPTERS,
+      profile: "ci",
+      tools: toolConfig({ profiles: ["release"] }),
+    });
+
+    expect(selection.tools).toEqual([]);
+    expect(selection.skippedTools[0]?.reason).toContain("tools.knip.profiles");
+  });
+
+  it("never drops an adapter: selected plus skipped is the whole registry", () => {
+    const selection = selectTools({ adapters: ADAPTERS, profile: "quick", tools: toolConfig() });
+
+    expect(selection.tools.length + selection.skippedTools.length).toBe(ADAPTERS.length);
   });
 });
 

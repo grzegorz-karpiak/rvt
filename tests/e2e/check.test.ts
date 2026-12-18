@@ -138,14 +138,24 @@ describe("rvt check", () => {
     expect(envelope.run).toMatchObject({ status: "blocked", exitCode: 1 });
   });
 
-  it("reports a passing run as valid JSON", async () => {
+  it("reports a clean run as valid JSON with the excluded tool as a warning", async () => {
     const result = await run(["check", "--root", basicTs, "--format", "json"]);
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe("");
 
     const envelope = parseJson(result.stdout);
     expect(validateResultEnvelope(envelope)).toEqual([]);
-    expect(envelope.run).toMatchObject({ status: "passed", exitCode: 0 });
+    expect(envelope.run).toMatchObject({ status: "passed_with_warnings", exitCode: 0 });
+    const checks = envelope.checks as Array<{ checkId: string; status: string }>;
+    expect(
+      checks.filter(
+        (check) =>
+          check.status === "failed" || check.status === "unavailable" || check.status === "error",
+      ),
+    ).toEqual([]);
+    expect(checks.find((check) => check.checkId === "tool:knip")).toMatchObject({
+      status: "skipped",
+    });
     expect(envelope.stack).toBeDefined();
   });
 

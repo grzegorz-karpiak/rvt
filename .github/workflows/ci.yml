@@ -34,4 +34,10 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm build
+      # One cell gets a real Knip so tests/smoke/knip.test.ts runs for real;
+      # elsewhere it skips. The repo devEngines pin pnpm, so npm runs outside it.
+      - name: Install Knip for the smoke test (one matrix cell)
+        if: runner.os == 'Linux' && matrix.node == '22'
+        working-directory: ${{ runner.temp }}
+        run: npm install --global knip@6.56.2
       - run: pnpm test

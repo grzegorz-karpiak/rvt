@@ -36,6 +36,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dockerfile, Compose and GitHub Actions workflow discovery.
 - `docs/stack-detection.md` documenting signals, the ignore policy, ambiguity
   rules and current limitations.
+- A shell-free process executor for external tools: literal arguments,
+  byte-capped stdout/stderr, per-run timeout with process-tree kill, abort
+  handling and typed failure codes (`RVT_PROCESS_TIMEOUT`, `RVT_OUTPUT_LIMIT`,
+  `RVT_PROCESS_SPAWN`, `RVT_PROCESS_INTERRUPTED`).
+- Redaction of captured tool output (environment secrets, private keys, URL
+  userinfo, authorization values, token shapes, secret assignments) before it
+  becomes evidence or a reason.
+- `tools.knip` configuration: activation `auto|required|disabled`, executable
+  `path`, profiles and timeout.
+- `rvt tools list` and `rvt tools check` with version detection, the supported
+  range and exit `2` only for an unready `required` tool.
+- Adapter contract and normalization helpers for external tools.
+- The Knip adapter: runs Knip once at the root and maps its JSON report to
+  findings with `knip:<issue type>` native ids and profile/activation-aware
+  statuses.
+- `rvt check` now runs selected external tools alongside the built-in rules and
+  reports `skipped`, `unavailable` and `error` honestly; a `required` tool that
+  cannot run makes the result `incomplete` (exit `2`).
+- A real-Knip smoke test in CI, `docs/tools/knip.md` and
+  `docs/process-execution.md`.
 
 ## [0.1.0] - 2026-08-14
 

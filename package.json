@@ -50,6 +50,7 @@
   "dependencies": {
     "@sinclair/typebox": "0.34.52",
     "commander": "15.1.0",
+    "cross-spawn": "8.0.0",
     "picocolors": "1.1.1",
     "semver": "7.8.6"
   },

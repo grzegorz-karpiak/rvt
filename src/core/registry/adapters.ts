@@ -1,3 +1,4 @@
+import { knipAdapter } from "../../adapters/knip/index.js";
 import type { ProcessResult, ProcessSpec } from "../../process/exec.js";
 import type { Finding } from "../result/types.js";
 import type { StackModel } from "../stack/model.js";
@@ -39,11 +40,8 @@ export interface AdapterDefinition {
   docs: string;
 }
 
-/**
- * Every adapter RVT ships, in report order. The Knip adapter registers itself
- * when it lands (S5-06); the registry stays free of tool specifics until then.
- */
-export const BUILTIN_ADAPTERS: readonly AdapterDefinition[] = [];
+/** Every adapter RVT ships, in report order. */
+export const BUILTIN_ADAPTERS: readonly AdapterDefinition[] = [knipAdapter];
 
 export function listAdapters(): readonly AdapterDefinition[] {
   return BUILTIN_ADAPTERS;

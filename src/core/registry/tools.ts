@@ -43,8 +43,8 @@ export const KNIP_TOOL: ToolDefinition = {
   displayName: "Knip",
   executableNames: ["knip"],
   versionArgs: ["--version"],
-  // Provisional until the first recorded real fixture pins the range (S5-06).
-  supportedRange: ">=5",
+  // Pinned from the recorded Knip 5.88.1 and 6.56.2 fixtures (S5-06).
+  supportedRange: ">=5 <7",
   defaultTimeoutMs: DEFAULT_TOOL_TIMEOUT_MS,
   defaultProfiles: DEFAULT_KNIP_PROFILES,
   documentationPath: "docs/tools/knip.md",

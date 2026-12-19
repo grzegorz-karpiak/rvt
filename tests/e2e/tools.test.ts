@@ -57,7 +57,7 @@ type FakeToolName = "knip" | "trivy";
 
 const FAKE_VERSIONS: Record<FakeToolName, string> = {
   knip: "5.0.0",
-  trivy: "0.58.1",
+  trivy: "0.77.0",
 };
 
 /** Writes an executable fake tool and returns its directory. */
@@ -261,8 +261,8 @@ describe("rvt tools", () => {
     expect(trivy.displayName).toBe("Trivy");
     expect(trivy.activation).toBe("auto");
     expect(trivy.status).toBe("available");
-    expect(trivy.version).toBe("0.58.1");
-    expect(trivy.supportedRange).toBe(">=0.50 <1");
+    expect(trivy.version).toBe("0.77.0");
+    expect(trivy.supportedRange).toBe(">=0.77 <1");
     expect(trivy.profiles).toEqual(["ci", "release"]);
     expect(trivy.documentationPath).toBe("docs/tools/trivy.md");
     expect(trivy.path?.toLowerCase()).toBe(
@@ -298,7 +298,7 @@ describe("rvt tools", () => {
     const auto = await run(["tools", "check", "--root", root, "--color", "never"]);
     expect(auto.exitCode).toBe(0);
     expect(auto.stdout).toContain("status=unsupported");
-    expect(auto.stdout).toContain(">=0.50 <1");
+    expect(auto.stdout).toContain(">=0.77 <1");
 
     await writeConfig(root, {
       version: 1,

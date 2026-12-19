@@ -112,45 +112,40 @@ async function treeHash(root: string): Promise<string> {
 }
 
 describe.skipIf(reported === undefined)("real Trivy", () => {
-  it(
-    "reports real findings with database metadata and writes nothing",
-    async () => {
-      const expected = requireReported();
-      const root = await tempCopy();
-      const before = await treeHash(root);
+  it("reports real findings with database metadata and writes nothing", async () => {
+    const expected = requireReported();
+    const root = await tempCopy();
+    const before = await treeHash(root);
 
-      const result = await run(["check", "--root", root, "--profile", "ci", "--format", "json"]);
-      const report = JSON.parse(result.stdout) as ResultEnvelope;
+    const result = await run(["check", "--root", root, "--profile", "ci", "--format", "json"]);
+    const report = JSON.parse(result.stdout) as ResultEnvelope;
 
-      // 0 or 1 depending on the severity the findings map to; 2 would mean
-      // incomplete or broken, which is exactly what a real run must not be.
-      expect([0, 1]).toContain(result.exitCode);
-      const execution = report.checks.find((entry) => entry.checkId === "tool:trivy");
-      expect(execution).toBeDefined();
-      expect(execution?.status).toBe("failed");
-      expect(execution?.tool?.name).toBe("trivy");
-      expect(execution?.tool?.version).toBe(expected.version);
-      expect(execution?.tool?.database?.version).toBe(expected.database.version);
-      expect(execution?.tool?.database?.updatedAt).toBe(expected.database.updatedAt);
+    // 0 or 1 depending on the severity the findings map to; 2 would mean
+    // incomplete or broken, which is exactly what a real run must not be.
+    expect([0, 1]).toContain(result.exitCode);
+    const execution = report.checks.find((entry) => entry.checkId === "tool:trivy");
+    expect(execution).toBeDefined();
+    expect(execution?.status).toBe("failed");
+    expect(execution?.tool?.name).toBe("trivy");
+    expect(execution?.tool?.version).toBe(expected.version);
+    expect(execution?.tool?.database?.version).toBe(expected.database.version);
+    expect(execution?.tool?.database?.updatedAt).toBe(expected.database.updatedAt);
 
-      const findings = execution?.findings ?? [];
-      expect(findings.length).toBeGreaterThan(0);
-      for (const finding of findings) {
-        expect(finding.ruleId).toBe("tool:trivy");
-        expect(finding.source.type).toBe("tool");
-        expect(finding.source.nativeRuleId).toMatch(/^trivy:/);
-      }
-      const vulnerabilities = findings.filter((finding) => finding.category === "vulnerability");
-      expect(vulnerabilities.length).toBeGreaterThan(0);
-      for (const finding of vulnerabilities) {
-        expect(finding.location?.file?.endsWith("package-lock.json")).toBe(true);
-      }
+    const findings = execution?.findings ?? [];
+    expect(findings.length).toBeGreaterThan(0);
+    for (const finding of findings) {
+      expect(finding.ruleId).toBe("tool:trivy");
+      expect(finding.source.type).toBe("tool");
+      expect(finding.source.nativeRuleId).toMatch(/^trivy:/);
+    }
+    const vulnerabilities = findings.filter((finding) => finding.category === "vulnerability");
+    expect(vulnerabilities.length).toBeGreaterThan(0);
+    for (const finding of vulnerabilities) {
+      expect(finding.location?.file?.endsWith("package-lock.json")).toBe(true);
+    }
 
-      expect(await treeHash(root)).toBe(before);
-    },
-    // Loading the vulnerability DB is slower than the default 5 s.
-    60_000,
-  );
+    expect(await treeHash(root)).toBe(before);
+  }, 60_000); // Loading the vulnerability DB is slower than the default 5 s.
 
   it("lists the real tool as available with its version, range and doc path", async () => {
     const expected = requireReported();

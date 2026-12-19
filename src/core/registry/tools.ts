@@ -7,6 +7,8 @@ import { redactExcerpt } from "../../process/redact.js";
 import {
   DEFAULT_KNIP_PROFILES,
   DEFAULT_TOOL_TIMEOUT_MS,
+  DEFAULT_TRIVY_PROFILES,
+  DEFAULT_TRIVY_TIMEOUT_MS,
   type EffectiveConfig,
   type EffectiveToolConfig,
   type ToolActivation,
@@ -22,9 +24,12 @@ const VERSION_OUTPUT_LIMIT_BYTES = 64 * 1024;
 /** Characters of redacted probe output kept in a readiness reason. */
 const VERSION_EXCERPT_LENGTH = 200;
 
+/** Ids of the external tools RVT integrates. */
+export type ToolId = "knip" | "trivy";
+
 /** How one external tool is discovered, probed and reported. */
 export interface ToolDefinition {
-  id: "knip";
+  id: ToolId;
   displayName: string;
   /** Executable names tried on PATH, in order. */
   executableNames: readonly string[];
@@ -50,8 +55,21 @@ export const KNIP_TOOL: ToolDefinition = {
   documentationPath: "docs/tools/knip.md",
 };
 
+/** Trivy: vulnerability and secret scanning (Stage 6). */
+export const TRIVY_TOOL: ToolDefinition = {
+  id: "trivy",
+  displayName: "Trivy",
+  executableNames: ["trivy"],
+  versionArgs: ["--version"],
+  // Provisional floor; pinned from the first real Trivy fixture in S6-07.
+  supportedRange: ">=0.50 <1",
+  defaultTimeoutMs: DEFAULT_TRIVY_TIMEOUT_MS,
+  defaultProfiles: DEFAULT_TRIVY_PROFILES,
+  documentationPath: "docs/tools/trivy.md",
+};
+
 /** Every tool RVT knows about, in report order. */
-export const BUILTIN_TOOLS: readonly ToolDefinition[] = [KNIP_TOOL];
+export const BUILTIN_TOOLS: readonly ToolDefinition[] = [KNIP_TOOL, TRIVY_TOOL];
 
 /** Discovery outcome; `skipped` exists only when the activation is `disabled`. */
 export type ToolStatus = "available" | "unavailable" | "unsupported" | "skipped";
@@ -117,6 +135,7 @@ export async function inspectTools(options: InspectToolsOptions): Promise<ToolRe
   // The Record makes a future second tool a compile error until it is mapped.
   const settings: Record<ToolDefinition["id"], EffectiveToolConfig> = {
     knip: options.config.tools.knip,
+    trivy: options.config.tools.trivy,
   };
 
   const reports: ToolReport[] = [];

@@ -53,21 +53,29 @@ async function project(files: Record<string, unknown>): Promise<string> {
   return root;
 }
 
-/** Writes an executable fake `knip` and returns its directory. */
+type FakeToolName = "knip" | "trivy";
+
+const FAKE_VERSIONS: Record<FakeToolName, string> = {
+  knip: "5.0.0",
+  trivy: "0.58.1",
+};
+
+/** Writes an executable fake tool and returns its directory. */
 async function fakeTool(
   directory: string,
+  name: FakeToolName = "knip",
   options: { version?: string; exitCode?: number } = {},
 ): Promise<string> {
-  const { version = "5.0.0", exitCode = 0 } = options;
+  const { version = FAKE_VERSIONS[name], exitCode = 0 } = options;
   await mkdir(directory, { recursive: true });
   if (isWindows) {
     await writeFile(
-      path.join(directory, "knip.cmd"),
+      path.join(directory, `${name}.cmd`),
       `@echo off\r\necho ${version}\r\nexit /b ${exitCode}\r\n`,
       "utf8",
     );
   } else {
-    const file = path.join(directory, "knip");
+    const file = path.join(directory, name);
     await writeFile(file, `#!/bin/sh\necho "${version}"\nexit ${exitCode}\n`, "utf8");
     await chmod(file, 0o755);
   }
@@ -82,10 +90,10 @@ async function writeConfig(root: string, config: unknown): Promise<void> {
   );
 }
 
-function first<T>(items: readonly T[]): T {
-  const [item] = items;
+function at<T>(items: readonly T[], index = 0): T {
+  const item = items[index];
   if (item === undefined) {
-    throw new Error("expected at least one item");
+    throw new Error(`expected at least ${index + 1} items`);
   }
   return item;
 }
@@ -128,7 +136,7 @@ describe("rvt tools", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe("");
-    const report = first(parseReports(result.stdout));
+    const report = at(parseReports(result.stdout));
     expect(Object.keys(report).sort()).toEqual(
       [
         "activation",
@@ -170,7 +178,10 @@ describe("rvt tools", () => {
 
   it("marks a disabled tool as skipped, never as a pass", async () => {
     const root = await project({
-      "rvt.config.json": { version: 1, tools: { knip: { enabled: "disabled" } } },
+      "rvt.config.json": {
+        version: 1,
+        tools: { knip: { enabled: "disabled" }, trivy: { enabled: "disabled" } },
+      },
     });
 
     const result = await run(["tools", "check", "--root", root, "--color", "never"]);
@@ -185,7 +196,7 @@ describe("rvt tools", () => {
     const root = await project({
       "rvt.config.json": { version: 1, tools: { knip: { path: "bin/knip" } } },
     });
-    await fakeTool(path.join(root, "bin"), { version: "4.9.0" });
+    await fakeTool(path.join(root, "bin"), "knip", { version: "4.9.0" });
 
     const auto = await run(["tools", "check", "--root", root, "--color", "never"]);
     expect(auto.exitCode).toBe(0);
@@ -204,7 +215,7 @@ describe("rvt tools", () => {
     const root = await project({
       "rvt.config.json": { version: 1, tools: { knip: { path: "bin/knip" } } },
     });
-    await fakeTool(path.join(root, "bin"), { exitCode: 3 });
+    await fakeTool(path.join(root, "bin"), "knip", { exitCode: 3 });
 
     const result = await run(["tools", "list", "--root", root, "--color", "never"]);
 
@@ -216,6 +227,7 @@ describe("rvt tools", () => {
   it("discovers the executable on PATH when no path is configured", async () => {
     const root = await project({});
     const toolDir = await fakeTool(path.join(root, "tool-bin"));
+    await fakeTool(toolDir, "trivy");
     const env = { PATH: `${toolDir}${path.delimiter}${process.env.PATH ?? ""}` };
 
     const result = await run(
@@ -226,6 +238,87 @@ describe("rvt tools", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("status=available");
     expect(result.stdout).toContain("version=5.0.0");
+  });
+
+  it("lists both registered tools in registry order", async () => {
+    const root = await project({
+      "rvt.config.json": {
+        version: 1,
+        tools: { knip: { path: "bin/knip" }, trivy: { path: "bin/trivy" } },
+      },
+    });
+    const binDir = path.join(root, "bin");
+    await fakeTool(binDir);
+    await fakeTool(binDir, "trivy");
+
+    const result = await run(["tools", "list", "--root", root, "--format", "json"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toBe("");
+    const reports = parseReports(result.stdout);
+    expect(reports.map((report) => report.id)).toEqual(["knip", "trivy"]);
+    const trivy = at(reports, 1);
+    expect(trivy.displayName).toBe("Trivy");
+    expect(trivy.activation).toBe("auto");
+    expect(trivy.status).toBe("available");
+    expect(trivy.version).toBe("0.58.1");
+    expect(trivy.supportedRange).toBe(">=0.50 <1");
+    expect(trivy.profiles).toEqual(["ci", "release"]);
+    expect(trivy.documentationPath).toBe("docs/tools/trivy.md");
+    expect(trivy.path?.toLowerCase()).toBe(
+      path.join(binDir, isWindows ? "trivy.cmd" : "trivy").toLowerCase(),
+    );
+  });
+
+  it("reports trivy as unavailable with a hint when the binary is missing", async () => {
+    const root = await project({
+      "rvt.config.json": { version: 1, tools: { trivy: { path: "bin/trivy" } } },
+    });
+
+    const auto = await run(["tools", "check", "--root", root, "--color", "never"]);
+    expect(auto.exitCode).toBe(0);
+    expect(auto.stdout).toContain("Trivy");
+    expect(auto.stdout).toContain("status=unavailable");
+    expect(auto.stdout).toContain("tools.trivy.path");
+
+    await writeConfig(root, {
+      version: 1,
+      tools: { trivy: { enabled: "required", path: "bin/trivy" } },
+    });
+    const required = await run(["tools", "check", "--root", root, "--color", "never"]);
+    expect(required.exitCode).toBe(2);
+  });
+
+  it("reports trivy outside the supported range and exits 2 only when it is required", async () => {
+    const root = await project({
+      "rvt.config.json": { version: 1, tools: { trivy: { path: "bin/trivy" } } },
+    });
+    await fakeTool(path.join(root, "bin"), "trivy", { version: "0.49.0" });
+
+    const auto = await run(["tools", "check", "--root", root, "--color", "never"]);
+    expect(auto.exitCode).toBe(0);
+    expect(auto.stdout).toContain("status=unsupported");
+    expect(auto.stdout).toContain(">=0.50 <1");
+
+    await writeConfig(root, {
+      version: 1,
+      tools: { trivy: { enabled: "required", path: "bin/trivy" } },
+    });
+    const required = await run(["tools", "check", "--root", root, "--color", "never"]);
+    expect(required.exitCode).toBe(2);
+  });
+
+  it("marks a disabled trivy as skipped in the JSON report", async () => {
+    const root = await project({
+      "rvt.config.json": { version: 1, tools: { trivy: { enabled: "disabled" } } },
+    });
+
+    const result = await run(["tools", "check", "--root", root, "--format", "json"]);
+
+    expect(result.exitCode).toBe(0);
+    const trivy = at(parseReports(result.stdout), 1);
+    expect(trivy.activation).toBe("disabled");
+    expect(trivy.status).toBe("skipped");
   });
 
   it("refuses the SARIF format instead of printing a different report", async () => {
@@ -260,7 +353,7 @@ describe("rvt tools", () => {
     expect(result.stdout).toBe("");
     expect(result.stderr).toContain(`Report written to ${output}`);
     const reports = parseReports(await readFile(output, "utf8"));
-    expect(first(reports).status).toBe("available");
+    expect(at(reports).status).toBe("available");
   });
 
   it("fails with exit 2 on an invalid config instead of using defaults", async () => {

@@ -1,7 +1,9 @@
 import { knipAdapter } from "../../adapters/knip/index.js";
+import { trivyAdapter } from "../../adapters/trivy/index.js";
 import type { ProcessResult, ProcessSpec } from "../../process/exec.js";
 import type { Finding } from "../result/types.js";
 import type { StackModel } from "../stack/model.js";
+import type { ToolId } from "./tools.js";
 
 /** Everything an adapter needs to build one invocation; the tool is already resolved. */
 export interface AdapterContext {
@@ -10,7 +12,7 @@ export interface AdapterContext {
   stack: StackModel;
   /** The tool as discovered: available and version-checked, never a guess. */
   tool: {
-    id: "knip";
+    id: ToolId;
     path: string;
     version: string;
   };
@@ -29,7 +31,7 @@ export interface AdapterDefinition {
   displayName: string;
   /** Check id used in the report, e.g. "tool:knip". */
   checkId: string;
-  toolId: "knip";
+  toolId: ToolId;
   /** Whether the detected stack makes this adapter worth running. */
   applicability(stack: StackModel): boolean;
   /** Builds a shell-free process spec; arguments are always an array. */
@@ -41,7 +43,7 @@ export interface AdapterDefinition {
 }
 
 /** Every adapter RVT ships, in report order. */
-export const BUILTIN_ADAPTERS: readonly AdapterDefinition[] = [knipAdapter];
+export const BUILTIN_ADAPTERS: readonly AdapterDefinition[] = [knipAdapter, trivyAdapter];
 
 export function listAdapters(): readonly AdapterDefinition[] {
   return BUILTIN_ADAPTERS;

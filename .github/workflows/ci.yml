@@ -40,4 +40,19 @@ jobs:
         if: runner.os == 'Linux' && matrix.node == '22'
         working-directory: ${{ runner.temp }}
         run: npm install --global knip@6.56.2
+      # The same cell gets a real Trivy with a downloaded vulnerability DB so
+      # tests/smoke/trivy.test.ts runs for real; elsewhere it skips. The
+      # tarball is pinned and verified against the release checksums.
+      - name: Install Trivy for the smoke test (one matrix cell)
+        if: runner.os == 'Linux' && matrix.node == '22'
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/trivy.tar.gz" https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          curl -sSfL -o "$RUNNER_TEMP/trivy_checksums.txt" https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_checksums.txt
+          (cd "$RUNNER_TEMP" && grep ' trivy_0.77.0_Linux-64bit.tar.gz$' trivy_checksums.txt | sha256sum -c -)
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$HOME/.local/bin" trivy
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Download the Trivy database (one matrix cell)
+        if: runner.os == 'Linux' && matrix.node == '22'
+        run: trivy fs --download-db-only
       - run: pnpm test

@@ -73,8 +73,8 @@ export const TRIVY_TOOL: ToolDefinition = {
   displayName: "Trivy",
   executableNames: ["trivy"],
   versionArgs: ["--version"],
-  // Provisional floor; pinned from the first real Trivy fixture in S6-07.
-  supportedRange: ">=0.50 <1",
+  // Pinned from the recorded Trivy 0.77.0 real run (S6-07).
+  supportedRange: ">=0.77 <1",
   defaultTimeoutMs: DEFAULT_TRIVY_TIMEOUT_MS,
   defaultProfiles: DEFAULT_TRIVY_PROFILES,
   documentationPath: "docs/tools/trivy.md",

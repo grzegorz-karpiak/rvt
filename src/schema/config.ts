@@ -59,9 +59,21 @@ export const KnipToolConfigSchema = Type.Object(
 );
 export type KnipToolConfig = Static<typeof KnipToolConfigSchema>;
 
+/** Trivy settings: activation, executable path, profiles that include it and its timeout. */
+export const TrivyToolConfigSchema = Type.Object(
+  {
+    enabled: Type.Optional(ToolActivationSchema),
+    path: Type.Optional(Type.String({ minLength: 1 })),
+    profiles: Type.Optional(Type.Array(ProfileNameSchema, { minItems: 1, uniqueItems: true })),
+    timeoutMs: Type.Optional(Type.Integer({ minimum: 1, maximum: 3_600_000 })),
+  },
+  { additionalProperties: false },
+);
+export type TrivyToolConfig = Static<typeof TrivyToolConfigSchema>;
+
 /** External tools; the section is additive to v1, so configs without it stay valid. */
 export const ToolsConfigSchema = Type.Object(
-  { knip: Type.Optional(KnipToolConfigSchema) },
+  { knip: Type.Optional(KnipToolConfigSchema), trivy: Type.Optional(TrivyToolConfigSchema) },
   { additionalProperties: false },
 );
 export type ToolsConfig = Static<typeof ToolsConfigSchema>;

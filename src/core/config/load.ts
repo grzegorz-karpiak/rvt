@@ -139,13 +139,15 @@ export function validateConfig(value: unknown, root: string): ConfigIssue[] {
     }
   });
 
-  const toolPath = config.tools?.knip?.path;
-  if (toolPath !== undefined && escapesRoot(root, toolPath)) {
-    issues.push({
-      pointer: "/tools/knip/path",
-      message: `path "${toolPath}" escapes the project root`,
-      hint: 'Use a path relative to the project root without ".." segments.',
-    });
+  for (const [toolId, tool] of Object.entries(config.tools ?? {})) {
+    const toolPath = tool?.path;
+    if (toolPath !== undefined && escapesRoot(root, toolPath)) {
+      issues.push({
+        pointer: `/tools/${toolId}/path`,
+        message: `path "${toolPath}" escapes the project root`,
+        hint: 'Use a path relative to the project root without ".." segments.',
+      });
+    }
   }
 
   return issues;

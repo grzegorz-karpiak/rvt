@@ -86,6 +86,21 @@ The terminal report lists package managers, workspaces, applications with their 
 
 `rvt stack` accepts `--root`, `--format terminal|json`, `--output`, `--color` and repeatable `--ignore <glob>` (the ignore option must follow the `stack` command). `--format sarif` is refused with exit code 2. Ignore globs are root-relative POSIX patterns; absolute paths and `..` escapes are rejected. See [stack detection](./docs/stack-detection.md) for the signals, ignore policy and ambiguity rules.
 
+## Configuration
+
+RVT runs with zero configuration. An optional `rvt.config.json` at the project root narrows what runs:
+
+```bash
+node bin/rvt.js init                       # write a minimal config
+node bin/rvt.js init --dry-run              # preview only
+node bin/rvt.js sync                       # refresh .rvt/stack.json
+node bin/rvt.js sync --dry-run              # diff without writing
+node bin/rvt.js check --config ./ci.json    # explicit config
+node bin/rvt.js check --no-config           # ignore the project config
+```
+
+An explicit CLI flag wins over the config, which wins over the default. `ignore.paths` is unioned with `--ignore`, a rule disabled in the config is reported as `skipped`, and `--config`/`--no-config` apply to `check`, `stack` and `sync`. `init` never overwrites an existing file, `sync` writes `.rvt/stack.json` atomically and `--dry-run` writes nothing. See [configuration](./docs/config.md) for the schema, precedence and inventory format.
+
 ## Rules
 
 `rvt rules list` prints every registered rule with its category, severity, version since which it exists and applicability; `rvt rules show <id>` adds the description, rationale, detection and limitations. An unknown id exits `2` with the known ids on stderr. Both commands accept `--format terminal|json`, `--output` and `--color`.
@@ -101,10 +116,25 @@ node bin/rvt.js rules list --format json
 - [`RVT-PKG-003`](./docs/rules/RVT-PKG-003.md) - a Node version declaration (`.nvmrc`, `.node-version`) that does not satisfy `engines.node`. Severity `medium` by default.
 - [`RVT-WS-001`](./docs/rules/RVT-WS-001.md) - workspace declaration inconsistency (duplicate package names, empty globs, dangling `workspace:` dependencies). Severity `medium` by default; `not applicable` when no workspace is declared.
 
+## Tools
+
+`rvt check` can run external tools alongside the built-in rules. Knip is the first integration:
+
+```bash
+node bin/rvt.js tools list        # readiness: path, version, supported range
+node bin/rvt.js tools check       # exit 2 only when a required tool is unready
+node bin/rvt.js check --profile ci
+```
+
+Tools are configured under `tools.knip` in `rvt.config.json` (activation `auto`, `required` or `disabled`, executable path, profiles and timeout); the `quick` profile never runs external tools. A missing tool is reported as `unavailable`, never as a pass, and a `required` tool that cannot run makes the run `incomplete` (exit `2`). See [Knip integration](./docs/tools/knip.md) and [process execution](./docs/process-execution.md).
+
 ## Documentation
 
+- [`docs/config.md`](./docs/config.md) - configuration schema, precedence, commands and the inventory
 - [`docs/stack-detection.md`](./docs/stack-detection.md) - stack signals, ignore policy and ambiguity rules
 - [`docs/profiles.md`](./docs/profiles.md) - profiles, rule selection, check statuses and exit codes
+- [`docs/tools/knip.md`](./docs/tools/knip.md) - Knip integration: versions, configuration, mapping and limits
+- [`docs/process-execution.md`](./docs/process-execution.md) - the process boundary, failure codes and redaction
 - [`planning/implementation-plan.md`](./planning/implementation-plan.md) - recommendation, decisions and document index
 - [`planning/implementation-stages.md`](./planning/implementation-stages.md) - authoritative short vertical stages
 - [`planning/mvp-scope.md`](./planning/mvp-scope.md) - MVP in/out scope

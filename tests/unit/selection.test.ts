@@ -149,6 +149,12 @@ function toolConfig(overrides: Partial<EffectiveToolConfig> = {}): EffectiveConf
       timeoutMs: 300_000,
       ...overrides,
     },
+    trivy: {
+      enabled: "auto",
+      path: null,
+      profiles: ["ci", "release"],
+      timeoutMs: 600_000,
+    },
   };
 }
 

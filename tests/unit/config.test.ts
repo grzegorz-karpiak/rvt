@@ -47,6 +47,7 @@ describe("defaultConfig", () => {
       check: { profile: "quick", failOn: "high", rules: {} },
       tools: {
         knip: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 300_000 },
+        trivy: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 600_000 },
       },
     });
   });
@@ -61,6 +62,7 @@ describe("defaultConfig", () => {
       check: { profile: "quick", failOn: "high", rules: {} },
       tools: {
         knip: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 300_000 },
+        trivy: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 600_000 },
       },
     });
   });
@@ -97,6 +99,7 @@ describe("mergeConfig", () => {
           profiles: ["ci", "release"],
           timeoutMs: 1_000,
         },
+        trivy: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 600_000 },
       },
     });
   });
@@ -130,6 +133,7 @@ describe("loadConfig", () => {
         check: { profile: "ci", failOn: "high", rules: {} },
         tools: {
           knip: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 300_000 },
+          trivy: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 600_000 },
         },
       },
       source: "project",

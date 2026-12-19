@@ -12,8 +12,14 @@ export const DEFAULT_PROFILE: ProfileName = "quick";
 /** Profiles that include Knip when neither the config nor a CLI flag narrows them. */
 export const DEFAULT_KNIP_PROFILES: readonly ProfileName[] = ["ci", "release"];
 
+/** Profiles that include Trivy when neither the config nor a CLI flag narrows them. */
+export const DEFAULT_TRIVY_PROFILES: readonly ProfileName[] = ["ci", "release"];
+
 /** Timeout of one external tool run when the config does not set one (5 minutes). */
 export const DEFAULT_TOOL_TIMEOUT_MS = 300_000;
+
+/** Timeout of one Trivy run when the config does not set one (10 minutes: a scan with a DB is slow). */
+export const DEFAULT_TRIVY_TIMEOUT_MS = 600_000;
 
 /** Activation after the boolean aliases are resolved. */
 export type ToolActivation = "auto" | "required" | "disabled";
@@ -39,7 +45,7 @@ export interface EffectiveConfig {
     failOn: Severity;
     rules: Record<string, RuleConfig>;
   };
-  tools: { knip: EffectiveToolConfig };
+  tools: { knip: EffectiveToolConfig; trivy: EffectiveToolConfig };
 }
 
 /** Fresh defaults per call: callers may mutate the result without leaking state. */
@@ -53,6 +59,12 @@ export function defaultConfig(): EffectiveConfig {
         path: null,
         profiles: [...DEFAULT_KNIP_PROFILES],
         timeoutMs: DEFAULT_TOOL_TIMEOUT_MS,
+      },
+      trivy: {
+        enabled: "auto",
+        path: null,
+        profiles: [...DEFAULT_TRIVY_PROFILES],
+        timeoutMs: DEFAULT_TRIVY_TIMEOUT_MS,
       },
     },
   };
@@ -81,21 +93,31 @@ export function mergeConfig(file: ConfigFile): EffectiveConfig {
     effective.check.rules[ruleId] = { ...rule };
   }
 
-  const knip = file.tools?.knip;
-  if (knip?.enabled !== undefined) {
-    effective.tools.knip.enabled = normalizeActivation(knip.enabled);
-  }
-  if (knip?.path !== undefined) {
-    effective.tools.knip.path = knip.path;
-  }
-  if (knip?.profiles !== undefined) {
-    effective.tools.knip.profiles = [...knip.profiles];
-  }
-  if (knip?.timeoutMs !== undefined) {
-    effective.tools.knip.timeoutMs = knip.timeoutMs;
-  }
+  mergeToolConfig(effective.tools.knip, file.tools?.knip);
+  mergeToolConfig(effective.tools.trivy, file.tools?.trivy);
 
   return effective;
+}
+
+/** One tool section overlaid on its effective defaults; both tools share the same fields. */
+function mergeToolConfig(
+  target: EffectiveToolConfig,
+  file:
+    | { enabled?: ToolActivationInput; path?: string; profiles?: ProfileName[]; timeoutMs?: number }
+    | undefined,
+): void {
+  if (file?.enabled !== undefined) {
+    target.enabled = normalizeActivation(file.enabled);
+  }
+  if (file?.path !== undefined) {
+    target.path = file.path;
+  }
+  if (file?.profiles !== undefined) {
+    target.profiles = [...file.profiles];
+  }
+  if (file?.timeoutMs !== undefined) {
+    target.timeoutMs = file.timeoutMs;
+  }
 }
 
 /** The boolean aliases from the file become the explicit activation values. */

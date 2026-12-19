@@ -42,6 +42,12 @@ describe("config schema v1", () => {
           profiles: ["ci", "release"],
           timeoutMs: 600_000,
         },
+        trivy: {
+          enabled: "auto",
+          path: "bin/trivy",
+          profiles: ["ci"],
+          timeoutMs: 900_000,
+        },
       },
     };
     expect(Value.Check(ConfigFileSchema, config)).toBe(true);
@@ -52,6 +58,9 @@ describe("config schema v1", () => {
       true,
     );
     expect(Value.Check(ConfigFileSchema, { version: 1, tools: { knip: { enabled: false } } })).toBe(
+      true,
+    );
+    expect(Value.Check(ConfigFileSchema, { version: 1, tools: { trivy: { enabled: true } } })).toBe(
       true,
     );
   });
@@ -80,8 +89,9 @@ describe("config schema v1", () => {
         "an unknown rule severity",
         { version: 1, check: { rules: { "RVT-PKG-001": { severity: "blocker" } } } },
       ],
-      ["an unknown tool", { version: 1, tools: { trivy: {} } }],
+      ["an unknown tool", { version: 1, tools: { hadolint: {} } }],
       ["an unknown knip key", { version: 1, tools: { knip: { install: true } } }],
+      ["an unknown trivy key", { version: 1, tools: { trivy: { scanners: ["vuln"] } } }],
       ["an invalid tool activation", { version: 1, tools: { knip: { enabled: "always" } } }],
       ["a numeric tool activation", { version: 1, tools: { knip: { enabled: 1 } } }],
       ["an empty tool profiles list", { version: 1, tools: { knip: { profiles: [] } } }],

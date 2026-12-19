@@ -214,11 +214,13 @@ function outcome(execution: Omit<CheckExecution, "durationMs">): AdapterOutcome 
   return { execution, interrupted: false };
 }
 
-/** Tool metadata; the version is recorded whenever discovery learned it. */
+/** Tool metadata; version and database info are recorded whenever discovery learned them. */
 function toolInfo(adapter: AdapterDefinition, report: ToolReport): ToolInfo {
-  return report.version === null
-    ? { name: adapter.toolId }
-    : { name: adapter.toolId, version: report.version };
+  const info: ToolInfo =
+    report.version === null
+      ? { name: adapter.toolId }
+      : { name: adapter.toolId, version: report.version };
+  return report.database === undefined ? info : { ...info, database: report.database };
 }
 
 function nonEmpty(value: string | undefined): value is string {

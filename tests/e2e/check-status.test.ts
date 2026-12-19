@@ -57,9 +57,10 @@ describe("rvt check statuses", () => {
 
     expect(terminal.exitCode).toBe(0);
     expect(terminal.stderr).toBe("");
-    expect(terminal.stdout).toContain(`Checks: ${listRules().length} passed, 1 skipped`);
-    // The only warning is the profile-excluded tool: quick is built-ins only.
+    expect(terminal.stdout).toContain(`Checks: ${listRules().length} passed, 2 skipped`);
+    // The only warnings are the profile-excluded tools: quick is built-ins only.
     expect(terminal.stdout).toContain('SKIPPED  tool:knip  not included in profile "quick"');
+    expect(terminal.stdout).toContain('SKIPPED  tool:trivy  not included in profile "quick"');
     expect(terminal.stdout).toContain("Result: PASSED WITH WARNINGS");
     expect(terminal.stdout).not.toContain("NOT APPLICABLE");
 
@@ -74,6 +75,9 @@ describe("rvt check statuses", () => {
         .every((check) => check.status === "passed"),
     ).toBe(true);
     expect(envelope.checks.find((check) => check.checkId === "tool:knip")).toMatchObject({
+      status: "skipped",
+    });
+    expect(envelope.checks.find((check) => check.checkId === "tool:trivy")).toMatchObject({
       status: "skipped",
     });
   });
@@ -105,14 +109,15 @@ describe("rvt check statuses", () => {
     expect(terminal.exitCode).toBe(0);
     expect(terminal.stderr).toBe("");
     expect(terminal.stdout).toContain("1 passed");
-    // Every registry rule except the selected one, plus the profile-excluded tool.
-    expect(terminal.stdout).toContain(`Checks: 1 passed, ${listRules().length} skipped`);
+    // Every registry rule except the selected one, plus the profile-excluded tools.
+    expect(terminal.stdout).toContain(`Checks: 1 passed, ${listRules().length + 1} skipped`);
     expect(terminal.stdout).toContain("SKIPPED  builtin:RVT-PKG-002  not selected by --rule");
     expect(terminal.stdout).toContain("SKIPPED  tool:knip");
+    expect(terminal.stdout).toContain("SKIPPED  tool:trivy");
     expect(terminal.stdout).toContain("Result: PASSED WITH WARNINGS");
 
     // Excluded rules never disappear: every registry rule appears exactly once.
-    expect(envelope.checks).toHaveLength(listRules().length + 1);
+    expect(envelope.checks).toHaveLength(listRules().length + 2);
     const skipped = envelope.checks.filter(
       (check) => check.kind === "builtin" && check.status === "skipped",
     );
@@ -141,6 +146,7 @@ describe("rvt check statuses", () => {
     // (the policy itself is covered by the report-assembly unit tests).
     expect(terminal.stdout).toContain("Result: PASSED WITH WARNINGS");
     expect(terminal.stdout).toContain("SKIPPED  tool:knip");
+    expect(terminal.stdout).toContain("SKIPPED  tool:trivy");
 
     expect(envelope.run).toMatchObject({ status: "passed_with_warnings", exitCode: 0 });
     expect(envelope.checks.find((check) => check.checkId === "builtin:RVT-WS-001")).toMatchObject({
@@ -148,7 +154,7 @@ describe("rvt check statuses", () => {
       reason: "no workspace declaration detected",
     });
     expect(envelope.summary.checks.byStatus.not_applicable).toBe(1);
-    expect(envelope.summary.checks.byStatus.skipped).toBe(1);
+    expect(envelope.summary.checks.byStatus.skipped).toBe(2);
   });
 
   it("records the selected profile in terminal and JSON output", async () => {
@@ -156,9 +162,10 @@ describe("rvt check statuses", () => {
     expect(json.exitCode).toBe(0);
     const envelope = parseEnvelope(json.stdout);
     expect(envelope.run.profile).toBe("ci");
-    // Every rule plus the tool check the ci profile includes.
-    expect(envelope.checks).toHaveLength(listRules().length + 1);
+    // Every rule plus the tool checks the ci profile includes.
+    expect(envelope.checks).toHaveLength(listRules().length + 2);
     expect(envelope.checks.find((check) => check.checkId === "tool:knip")).toBeDefined();
+    expect(envelope.checks.find((check) => check.checkId === "tool:trivy")).toBeDefined();
 
     const terminal = await run(["check", "--root", basicTs, "--profile", "release"]);
     expect(terminal.stdout).toContain("profile=release");

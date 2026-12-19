@@ -27,6 +27,13 @@ const VERSION_EXCERPT_LENGTH = 200;
 /** Ids of the external tools RVT integrates. */
 export type ToolId = "knip" | "trivy";
 
+/** Database/check-bundle metadata a tool exposes in its version output. */
+export interface ToolDatabaseInfo {
+  version?: string;
+  updatedAt?: string;
+  digest?: string;
+}
+
 /** How one external tool is discovered, probed and reported. */
 export interface ToolDefinition {
   id: ToolId;
@@ -40,6 +47,11 @@ export interface ToolDefinition {
   defaultTimeoutMs: number;
   defaultProfiles: readonly ProfileName[];
   documentationPath: string;
+  /**
+   * Reads database/check-bundle metadata from the version output. Tools that
+   * expose none leave it unset, and fields the tool does not print are omitted.
+   */
+  parseDatabaseInfo?: (versionOutput: string) => ToolDatabaseInfo | undefined;
 }
 
 /** Knip: the first external integration (Stage 5). */
@@ -66,6 +78,7 @@ export const TRIVY_TOOL: ToolDefinition = {
   defaultTimeoutMs: DEFAULT_TRIVY_TIMEOUT_MS,
   defaultProfiles: DEFAULT_TRIVY_PROFILES,
   documentationPath: "docs/tools/trivy.md",
+  parseDatabaseInfo: parseTrivyVersionMetadata,
 };
 
 /** Every tool RVT knows about, in report order. */
@@ -91,6 +104,8 @@ export interface ToolReport {
   status: ToolStatus;
   path: string | null;
   version: string | null;
+  /** Database/check-bundle metadata, only when the tool exposed it. */
+  database?: ToolDatabaseInfo;
   supportedRange: string;
   profiles: ProfileName[];
   documentationPath: string;
@@ -207,6 +222,7 @@ async function inspectTool(
     status: "available",
     path: executable,
     version: probe.version,
+    ...(probe.database === undefined ? {} : { database: probe.database }),
   });
 }
 
@@ -214,6 +230,7 @@ interface ReportInput {
   status: ToolStatus;
   path: string | null;
   version: string | null;
+  database?: ToolDatabaseInfo;
   reason?: string;
   hint?: string;
 }
@@ -234,6 +251,7 @@ function buildReport(
     status: input.status,
     path: input.path,
     version: input.version,
+    ...(input.database === undefined ? {} : { database: input.database }),
     supportedRange: tool.supportedRange,
     profiles: [...settings.profiles],
     documentationPath: tool.documentationPath,
@@ -327,7 +345,8 @@ function environmentVariable(env: NodeJS.ProcessEnv, name: string): string | und
   return key === undefined ? undefined : env[key];
 }
 
-type VersionProbe = { version: string } | { reason: string; hint: string };
+type VersionProbe =
+  { version: string; database?: ToolDatabaseInfo } | { reason: string; hint: string };
 
 async function probeVersion(
   tool: ToolDefinition,
@@ -359,14 +378,16 @@ async function probeVersion(
     };
   }
 
-  const version = parseVersion(`${result.stdout}\n${result.stderr}`);
+  const output = `${result.stdout}\n${result.stderr}`;
+  const version = parseVersion(output);
   if (version === undefined) {
     return {
       reason: `could not determine the ${tool.displayName} version`,
       hint: `Run "${tool.executableNames[0] ?? tool.id} ${tool.versionArgs.join(" ")}" by hand to see its output.`,
     };
   }
-  return { version };
+  const database = tool.parseDatabaseInfo?.(output);
+  return database === undefined ? { version } : { version, database };
 }
 
 /** Redacted, single-line, bounded tail of the probe output for a reason string. */
@@ -387,4 +408,54 @@ export function parseVersion(output: string): string | undefined {
     return undefined;
   }
   return semver.valid(candidate) ?? undefined;
+}
+
+/**
+ * Reads the metadata blocks `trivy --version` prints: the vulnerability DB
+ * version and update time, plus the check-bundle digest when Trivy has one.
+ * The JSON report carries none of this, and fields that were not printed are
+ * omitted rather than invented.
+ */
+export function parseTrivyVersionMetadata(output: string): ToolDatabaseInfo | undefined {
+  const metadata: ToolDatabaseInfo = {};
+  let section: "database" | "bundle" | undefined;
+  for (const rawLine of output.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (line === "") {
+      continue;
+    }
+    if (line === "Vulnerability DB:") {
+      section = "database";
+      continue;
+    }
+    if (line === "Check Bundle:") {
+      section = "bundle";
+      continue;
+    }
+    // A non-indented line is a new top-level entry, so the current block ended.
+    if (!/^\s/.test(rawLine)) {
+      section = undefined;
+      continue;
+    }
+    if (section === undefined) {
+      continue;
+    }
+    const separator = line.indexOf(":");
+    if (separator < 0) {
+      continue;
+    }
+    const key = line.slice(0, separator).trim();
+    const value = line.slice(separator + 1).trim();
+    if (value === "") {
+      continue;
+    }
+    if (section === "database" && key === "Version" && metadata.version === undefined) {
+      metadata.version = value;
+    } else if (section === "database" && key === "UpdatedAt" && metadata.updatedAt === undefined) {
+      metadata.updatedAt = value;
+    } else if (section === "bundle" && key === "Digest" && metadata.digest === undefined) {
+      metadata.digest = value;
+    }
+  }
+  return Object.keys(metadata).length === 0 ? undefined : metadata;
 }

@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { knipAdapter } from "../../src/adapters/knip/index.js";
+import { trivyAdapter } from "../../src/adapters/trivy/index.js";
 import { defaultConfig } from "../../src/core/config/defaults.js";
 import { executeTools } from "../../src/core/scheduler/execute.js";
 import type { StackModel } from "../../src/core/stack/model.js";
@@ -283,5 +284,191 @@ describe("executeTools", () => {
     });
 
     expect(result).toEqual({ runs: [], requiredChecks: [], interrupted: false });
+  });
+});
+
+/** `trivy --version` recorded from Trivy 0.77.0 with a local vulnerability DB. */
+const TRIVY_VERSION_OUTPUT = `Version: 0.77.0
+Vulnerability DB:
+  Version: 2
+  UpdatedAt: 2026-12-19 13:11:26.326022121 +0000 UTC
+  NextUpdate: 2026-12-20 13:11:26.32602167 +0000 UTC
+  DownloadedAt: 2026-12-19 16:57:01.79004633 +0000 UTC
+`;
+
+type FakeTrivyMode = "report" | "secret" | "empty" | "db-missing" | "db-error";
+
+/**
+ * Writes an executable fake Trivy into `<root>/bin` with the same shim pattern
+ * as the fake Knip, so PATH resolution is exercised exactly like a real install.
+ */
+async function fakeTrivy(root: string, mode: FakeTrivyMode): Promise<void> {
+  const bin = path.join(root, "bin");
+  await mkdir(bin, { recursive: true });
+  const reportName = mode === "secret" ? "secret.json" : "vuln.json";
+  const report = await readFile(path.join(repoRoot, "fixtures/tools/trivy", reportName), "utf8");
+  const dbMissing = await readFile(
+    path.join(repoRoot, "fixtures/tools/trivy/db-missing.txt"),
+    "utf8",
+  );
+
+  const script = `const mode = ${JSON.stringify(mode)};
+const args = process.argv.slice(2);
+if (args.includes("--version")) {
+  process.stdout.write(${JSON.stringify(TRIVY_VERSION_OUTPUT)});
+  process.exit(0);
+}
+if (mode === "empty") {
+  process.stdout.write('{"SchemaVersion":2,"Trivy":{"Version":"0.77.0"},"Results":[]}\\n');
+  process.exit(0);
+}
+if (mode === "db-missing") {
+  process.stderr.write(${JSON.stringify(dbMissing)});
+  process.exit(1);
+}
+if (mode === "db-error") {
+  process.stderr.write("FATAL DB error: database error: disk I/O failure\\n");
+  process.exit(1);
+}
+process.stdout.write(${JSON.stringify(report)});
+process.exit(0);
+`;
+  await writeFile(path.join(bin, "trivy.mjs"), script, "utf8");
+
+  if (isWindows) {
+    await writeFile(
+      path.join(bin, "trivy.cmd"),
+      `@echo off\r\n"${process.execPath}" "%~dp0trivy.mjs" %*\r\n`,
+      "utf8",
+    );
+  } else {
+    const shim = path.join(bin, "trivy");
+    await writeFile(
+      shim,
+      `#!/bin/sh\nexec "${process.execPath}" "$(dirname "$0")/trivy.mjs" "$@"\n`,
+      "utf8",
+    );
+    await chmod(shim, 0o755);
+  }
+}
+
+function trivyConfig() {
+  const effective = defaultConfig();
+  effective.tools.trivy.path = "bin/trivy";
+  return effective;
+}
+
+describe("executeTools with Trivy", () => {
+  it("records the database metadata Trivy exposes on its tool info", async () => {
+    const root = await tempDir();
+    await fakeTrivy(root, "report");
+    const result = await executeTools({
+      root,
+      stack: STACK,
+      config: trivyConfig(),
+      adapters: [trivyAdapter],
+    });
+
+    const execution = result.runs[0]?.execution;
+    expect(execution?.checkId).toBe("tool:trivy");
+    expect(execution?.status).toBe("failed");
+    expect((execution?.findings ?? []).length).toBeGreaterThan(0);
+    expect(execution?.tool).toEqual({
+      name: "trivy",
+      version: "0.77.0",
+      database: {
+        version: "2",
+        updatedAt: "2026-12-19 13:11:26.326022121 +0000 UTC",
+      },
+    });
+  });
+
+  it("never serializes a secret value", async () => {
+    const root = await tempDir();
+    await fakeTrivy(root, "secret");
+    const result = await executeTools({
+      root,
+      stack: STACK,
+      config: trivyConfig(),
+      adapters: [trivyAdapter],
+    });
+
+    const serialized = JSON.stringify(result.runs[0]?.execution);
+    expect(serialized).not.toContain("********************");
+    expect(serialized).not.toContain("githubToken");
+  });
+
+  it("passes a valid report without findings", async () => {
+    const root = await tempDir();
+    await fakeTrivy(root, "empty");
+    const result = await executeTools({
+      root,
+      stack: STACK,
+      config: trivyConfig(),
+      adapters: [trivyAdapter],
+    });
+
+    expect(result.runs[0]?.execution.status).toBe("passed");
+    expect(result.runs[0]?.execution.findings).toEqual([]);
+  });
+
+  it("maps a missing vulnerability DB to unavailable with an update hint", async () => {
+    const root = await tempDir();
+    await fakeTrivy(root, "db-missing");
+    const result = await executeTools({
+      root,
+      stack: STACK,
+      config: trivyConfig(),
+      adapters: [trivyAdapter],
+    });
+
+    const execution = result.runs[0]?.execution;
+    expect(execution?.status).toBe("unavailable");
+    expect(execution?.reason).toContain("trivy fs --download-db-only");
+  });
+
+  it("keeps a different database failure as an error", async () => {
+    const root = await tempDir();
+    await fakeTrivy(root, "db-error");
+    const result = await executeTools({
+      root,
+      stack: STACK,
+      config: trivyConfig(),
+      adapters: [trivyAdapter],
+    });
+
+    const execution = result.runs[0]?.execution;
+    expect(execution?.status).toBe("error");
+    expect(execution?.reason).toContain("RVT_PARSE_ERROR");
+  });
+
+  it("reports a missing binary as unavailable and enforces it when required", async () => {
+    const root = await tempDir();
+    const emptyBin = path.join(root, "empty-bin");
+    await mkdir(emptyBin);
+
+    const optional = await executeTools({
+      root,
+      stack: STACK,
+      config: defaultConfig(),
+      adapters: [trivyAdapter],
+      env: { PATH: emptyBin },
+      platform: "linux",
+    });
+    expect(optional.runs[0]?.execution.status).toBe("unavailable");
+    expect(optional.requiredChecks).toEqual([]);
+
+    const requiredConfig = defaultConfig();
+    requiredConfig.tools.trivy.enabled = "required";
+    const required = await executeTools({
+      root,
+      stack: STACK,
+      config: requiredConfig,
+      adapters: [trivyAdapter],
+      env: { PATH: emptyBin },
+      platform: "linux",
+    });
+    expect(required.runs[0]?.execution.status).toBe("unavailable");
+    expect(required.requiredChecks).toEqual(["tool:trivy"]);
   });
 });

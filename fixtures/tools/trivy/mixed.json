@@ -1,0 +1,123 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.77.0"
+  },
+  "ArtifactName": ".",
+  "ArtifactType": "filesystem",
+  "Results": [
+    {
+      "Target": "package-lock.json",
+      "Class": "lang-pkgs",
+      "Type": "npm",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2020-8203",
+          "PkgName": "lodash",
+          "InstalledVersion": "4.17.15",
+          "FixedVersion": "4.17.19",
+          "Status": "fixed",
+          "Severity": "HIGH",
+          "Title": "nodejs-lodash: prototype pollution in zipObjectDeep function",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2020-8203"
+        },
+        {
+          "VulnerabilityID": "CVE-2021-23337",
+          "PkgName": "lodash",
+          "InstalledVersion": "4.17.15",
+          "FixedVersion": "4.17.21",
+          "Status": "fixed",
+          "Severity": "HIGH",
+          "Title": "nodejs-lodash: command injection via template",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2021-23337"
+        }
+      ]
+    },
+    {
+      "Target": "packages/web/package-lock.json",
+      "Class": "lang-pkgs",
+      "Type": "npm",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2021-3749",
+          "PkgName": "axios",
+          "InstalledVersion": "0.21.1",
+          "FixedVersion": "0.21.2",
+          "Status": "fixed",
+          "Severity": "HIGH",
+          "Title": "nodejs-axios: Regular expression denial of service in trim function",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2021-3749"
+        },
+        {
+          "VulnerabilityID": "CVE-2025-27152",
+          "PkgName": "axios",
+          "InstalledVersion": "0.21.1",
+          "FixedVersion": "1.8.2, 0.30.0",
+          "Status": "fixed",
+          "Severity": "HIGH",
+          "Title": "axios: Possible SSRF and Credential Leakage via Absolute URL in axios Requests",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2025-27152"
+        }
+      ]
+    },
+    {
+      "Target": "src/tokens.ts",
+      "Class": "secret",
+      "Secrets": [
+        {
+          "RuleID": "aws-access-key-id",
+          "Category": "AWS",
+          "Severity": "CRITICAL",
+          "Title": "AWS Access Key ID",
+          "StartLine": 1,
+          "EndLine": 1,
+          "Match": "export const awsKey = \"********************\";",
+          "Offset": 23,
+          "Code": {
+            "Lines": [
+              {
+                "Number": 1,
+                "Content": "export const awsKey = \"********************\";",
+                "IsCause": true
+              },
+              {
+                "Number": 2,
+                "Content": "export const githubToken = \"****************************************\";",
+                "IsCause": false
+              }
+            ]
+          }
+        },
+        {
+          "RuleID": "github-pat",
+          "Category": "GitHub",
+          "Severity": "CRITICAL",
+          "Title": "GitHub Personal Access Token",
+          "StartLine": 2,
+          "EndLine": 2,
+          "Match": "export const githubToken = \"****************************************\";",
+          "Offset": 74,
+          "Code": {
+            "Lines": [
+              {
+                "Number": 1,
+                "Content": "export const awsKey = \"********************\";",
+                "IsCause": false
+              },
+              {
+                "Number": 2,
+                "Content": "export const githubToken = \"****************************************\";",
+                "IsCause": true
+              },
+              {
+                "Number": 3,
+                "Content": "export const jwt =",
+                "IsCause": false
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

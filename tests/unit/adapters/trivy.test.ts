@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { trivyAdapter } from "../../../src/adapters/trivy/index.js";
 import {
@@ -5,6 +8,8 @@ import {
   TRIVY_STDOUT_LIMIT_BYTES,
   trivyTimeoutSeconds,
 } from "../../../src/adapters/trivy/invoke.js";
+import { mapTrivyFindings } from "../../../src/adapters/trivy/map.js";
+import { parseTrivyReport } from "../../../src/adapters/trivy/parse.js";
 import {
   type AdapterContext,
   BUILTIN_ADAPTERS,
@@ -149,5 +154,216 @@ describe("trivy run interpretation", () => {
   it("never passes a successful run before the strict parser exists", () => {
     const result = trivyAdapter.parse({ stdout: "{}", stderr: "", process: success() });
     expect(result.ok).toBe(false);
+  });
+});
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+
+function readFixture(name: string): string {
+  return readFileSync(path.join(repoRoot, "fixtures/tools/trivy", name), "utf8");
+}
+
+function findingsOf(stdout: string) {
+  const parsed = parseTrivyReport(stdout);
+  if (!parsed.ok) {
+    throw new Error(`expected a parsed report, got: ${parsed.message}`);
+  }
+  return parsed.findings;
+}
+
+function parseErrorOf(stdout: string) {
+  const parsed = parseTrivyReport(stdout);
+  if (parsed.ok) {
+    throw new Error("expected a parse error");
+  }
+  return parsed;
+}
+
+describe("trivy report parsing", () => {
+  it("parses recorded vulnerability results and keeps only contract fields", () => {
+    const findings = findingsOf(readFixture("vuln.json"));
+    expect(findings).toHaveLength(4);
+    expect(findings[0]).toStrictEqual({
+      kind: "vulnerability",
+      target: "package-lock.json",
+      vulnerabilityId: "CVE-2020-8203",
+      packageName: "lodash",
+      installedVersion: "4.17.15",
+      fixedVersion: "4.17.19",
+      severity: "HIGH",
+    });
+    expect(findings[2]).toMatchObject({
+      target: "packages/web/package-lock.json",
+      vulnerabilityId: "CVE-2021-3749",
+      packageName: "axios",
+      installedVersion: "0.21.1",
+      fixedVersion: "0.21.2",
+    });
+  });
+
+  it("parses recorded secrets and never keeps Match or Code", () => {
+    const findings = findingsOf(readFixture("secret.json"));
+    expect(findings).toHaveLength(2);
+    expect(findings[0]).toStrictEqual({
+      kind: "secret",
+      target: "src/tokens.ts",
+      ruleId: "aws-access-key-id",
+      category: "AWS",
+      severity: "CRITICAL",
+      startLine: 1,
+      endLine: 1,
+    });
+    const serialized = JSON.stringify(findings);
+    expect(serialized).not.toContain("Match");
+    expect(serialized).not.toContain("Code");
+  });
+
+  it("parses a mixed report in document order", () => {
+    const findings = findingsOf(readFixture("mixed.json"));
+    expect(findings).toHaveLength(6);
+    expect(findings.map((finding) => finding.kind)).toStrictEqual([
+      "vulnerability",
+      "vulnerability",
+      "vulnerability",
+      "vulnerability",
+      "secret",
+      "secret",
+    ]);
+    expect(findings.map((finding) => finding.target)).toStrictEqual([
+      "package-lock.json",
+      "package-lock.json",
+      "packages/web/package-lock.json",
+      "packages/web/package-lock.json",
+      "src/tokens.ts",
+      "src/tokens.ts",
+    ]);
+  });
+
+  it("never carries a raw secret value out of Match or Code", () => {
+    const rawSecret = "AKIAIOSFODNN7EXAMPLE";
+    const document = JSON.stringify({
+      SchemaVersion: 2,
+      Results: [
+        {
+          Target: "src/aws.ts",
+          Class: "secret",
+          Secrets: [
+            {
+              RuleID: "aws-access-key-id",
+              Category: "AWS",
+              Severity: "CRITICAL",
+              StartLine: 3,
+              EndLine: 3,
+              Match: `export const key = "${rawSecret}";`,
+              Code: {
+                Lines: [
+                  { Number: 3, Content: `export const key = "${rawSecret}";`, IsCause: true },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const serialized = JSON.stringify(mapTrivyFindings(findingsOf(document)));
+    expect(serialized).not.toContain(rawSecret);
+  });
+
+  it("accepts a report without results as an empty report", () => {
+    expect(findingsOf('{"SchemaVersion":2}')).toStrictEqual([]);
+    expect(findingsOf('{"SchemaVersion":2,"Results":null}')).toStrictEqual([]);
+    expect(findingsOf('{"SchemaVersion":2,"Results":[]}')).toStrictEqual([]);
+  });
+
+  it("rejects empty output", () => {
+    expect(parseErrorOf("").message).toContain("no output");
+    expect(parseErrorOf("   \n").message).toContain("no output");
+  });
+
+  it("rejects malformed JSON", () => {
+    const error = parseErrorOf(readFixture("malformed.json"));
+    expect(error.code).toBe("RVT_PARSE_ERROR");
+    expect(error.message).toContain("invalid JSON");
+  });
+
+  it("rejects a missing, non-numeric or unsupported SchemaVersion", () => {
+    expect(parseErrorOf("{}").message).toContain("SchemaVersion");
+    expect(parseErrorOf('{"SchemaVersion":"2"}').message).toContain("SchemaVersion");
+    expect(parseErrorOf('{"SchemaVersion":1}').message).toContain("SchemaVersion");
+    expect(parseErrorOf("[]").message).toContain("object");
+  });
+
+  it("rejects a structurally invalid Results document", () => {
+    expect(parseErrorOf('{"SchemaVersion":2,"Results":{}}').message).toContain("Results");
+    expect(parseErrorOf('{"SchemaVersion":2,"Results":[null]}').message).toContain("Results");
+    expect(parseErrorOf('{"SchemaVersion":2,"Results":[{"Target":""}]}').message).toContain(
+      "Target",
+    );
+    expect(
+      parseErrorOf('{"SchemaVersion":2,"Results":[{"Target":"a","Vulnerabilities":[{}]}]}').message,
+    ).toContain("VulnerabilityID");
+    expect(
+      parseErrorOf('{"SchemaVersion":2,"Results":[{"Target":"a","Secrets":[{"RuleID":" "}]}]}')
+        .message,
+    ).toContain("RuleID");
+  });
+});
+
+describe("trivy finding mapping", () => {
+  it("maps a vulnerability with native id, severity and location", () => {
+    const [finding] = mapTrivyFindings(findingsOf(readFixture("vuln.json")).slice(0, 1));
+    expect(finding).toStrictEqual({
+      ruleId: "tool:trivy",
+      source: { type: "tool", id: "trivy", nativeRuleId: "trivy:CVE-2020-8203" },
+      severity: "high",
+      category: "vulnerability",
+      title: "Vulnerable dependency",
+      message: "lodash@4.17.15 is affected by CVE-2020-8203; fixed in 4.17.19.",
+      location: { file: "package-lock.json" },
+      evidence: {
+        fixedVersion: "4.17.19",
+        installedVersion: "4.17.15",
+        package: "lodash",
+        severity: "HIGH",
+        vulnerabilityId: "CVE-2020-8203",
+      },
+      recommendation: "Upgrade to 4.17.19 or later.",
+    });
+  });
+
+  it("maps a secret without ever carrying the secret value", () => {
+    const [finding] = mapTrivyFindings(findingsOf(readFixture("secret.json")).slice(0, 1));
+    expect(finding).toMatchObject({
+      ruleId: "tool:trivy",
+      source: { type: "tool", id: "trivy", nativeRuleId: "trivy:secret:aws-access-key-id" },
+      severity: "critical",
+      category: "secret",
+      title: "Exposed secret",
+      message: "Trivy detected a secret (AWS) in src/tokens.ts at line 1.",
+      location: { file: "src/tokens.ts", line: 1, endLine: 1 },
+      evidence: { ruleId: "aws-access-key-id", category: "AWS" },
+      recommendation: "Remove the secret from the repository and rotate it.",
+    });
+  });
+
+  it("maps every documented severity and never guesses upward", () => {
+    const cases = [
+      ["CRITICAL", "critical"],
+      ["HIGH", "high"],
+      ["MEDIUM", "medium"],
+      ["LOW", "low"],
+      ["UNKNOWN", "info"],
+      ["UNRECOGNIZED", "info"],
+    ] as const;
+    for (const [native, expected] of cases) {
+      const [finding] = mapTrivyFindings([
+        { kind: "vulnerability", target: "a", vulnerabilityId: "CVE-X", severity: native },
+      ]);
+      expect(finding?.severity).toBe(expected);
+    }
+    const [missing] = mapTrivyFindings([
+      { kind: "vulnerability", target: "a", vulnerabilityId: "CVE-X" },
+    ]);
+    expect(missing?.severity).toBe("info");
   });
 });

@@ -105,6 +105,18 @@ describe("trivy adapter definition", () => {
     });
   });
 
+  it("passes every flag that keeps Trivy offline", () => {
+    const args = trivyAdapter.buildInvocation(context).args;
+    for (const flag of [
+      "--skip-db-update",
+      "--skip-check-update",
+      "--skip-version-check",
+      "--disable-telemetry",
+    ]) {
+      expect(args).toContain(flag);
+    }
+  });
+
   it("applies to every stack", () => {
     expect(trivyAdapter.applicability(baseStack)).toBe(true);
     expect(trivyAdapter.applicability(typescriptStack)).toBe(true);
@@ -154,6 +166,33 @@ describe("trivy run interpretation", () => {
   it("never passes a successful run before the strict parser exists", () => {
     const result = trivyAdapter.parse({ stdout: "{}", stderr: "", process: success() });
     expect(result.ok).toBe(false);
+  });
+
+  it("maps the recorded missing-database stderr to a note with an update hint", () => {
+    const result = trivyAdapter.parse({
+      stdout: "",
+      stderr: readFixture("db-missing.txt"),
+      process: success({ exitCode: 1 }),
+    });
+
+    expect(result).toMatchObject({ ok: true, findings: [] });
+    if (!result.ok) {
+      throw new Error("expected a successful interpretation");
+    }
+    expect(result.note).toContain("trivy fs --download-db-only");
+  });
+
+  it("redacts secrets from the stderr excerpt of an operational error", () => {
+    const result = trivyAdapter.parse({
+      stdout: "",
+      stderr: "FATAL could not push: PASSWORD=hunter2hunter2 https://user:s3cret@example.com\n",
+      process: success({ exitCode: 1 }),
+    });
+
+    expect(result.ok).toBe(false);
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain("hunter2hunter2");
+    expect(serialized).not.toContain("s3cret");
   });
 });
 
@@ -344,6 +383,12 @@ describe("trivy finding mapping", () => {
       evidence: { ruleId: "aws-access-key-id", category: "AWS" },
       recommendation: "Remove the secret from the repository and rotate it.",
     });
+  });
+
+  it("never serializes the recorded secret sentinels", () => {
+    const serialized = JSON.stringify(mapTrivyFindings(findingsOf(readFixture("secret.json"))));
+    expect(serialized).not.toContain("********************");
+    expect(serialized).not.toContain("githubToken");
   });
 
   it("maps every documented severity and never guesses upward", () => {

@@ -75,10 +75,10 @@ describe("rvt check", () => {
     expect(result.stderr).toBe("");
     expect(result.stdout).toContain("Result: PASSED");
     // fixtures/basic-ts declares no workspace and has no .env.example, Compose
-    // file or Dockerfile, so RVT-WS-001, RVT-ENV-001, RVT-ENV-002 and
-    // RVT-DOCKER-001 are not applicable.
-    expect(result.stdout).toContain(`${listRules().length - 4} passed`);
-    expect(result.stdout).toContain("4 not applicable");
+    // file or Dockerfile, so RVT-WS-001, RVT-ENV-001, RVT-ENV-002,
+    // RVT-DOCKER-001 and RVT-DOCKER-002 are not applicable.
+    expect(result.stdout).toContain(`${listRules().length - 5} passed`);
+    expect(result.stdout).toContain("5 not applicable");
     expect(result.stdout).not.toContain("\u001b[");
   });
 

@@ -148,7 +148,7 @@ describe("rvt check statuses", () => {
 
     expect(terminal.exitCode).toBe(0);
     expect(terminal.stderr).toBe("");
-    expect(terminal.stdout).toContain("4 not applicable");
+    expect(terminal.stdout).toContain("5 not applicable");
     expect(terminal.stdout).toContain(
       "NOT APPLICABLE  builtin:RVT-WS-001  no workspace declaration detected",
     );
@@ -166,7 +166,7 @@ describe("rvt check statuses", () => {
       status: "not_applicable",
       reason: "no workspace declaration detected",
     });
-    expect(envelope.summary.checks.byStatus.not_applicable).toBe(4);
+    expect(envelope.summary.checks.byStatus.not_applicable).toBe(5);
     expect(envelope.summary.checks.byStatus.skipped).toBe(2);
   });
 

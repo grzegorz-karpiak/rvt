@@ -1,0 +1,7 @@
+services:
+  web:
+    image: nginx:alpine
+    environment:
+      API_URL: https://example.test
+      API_TOKEN: documented-Secret
+    env_file: .env

@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `RVT-PKG-002` (conflicting package-manager lockfiles), `RVT-PKG-003` (Node
   version declaration does not satisfy `engines.node`) and `RVT-WS-001`
   (workspace declaration inconsistency), each with a rule document and fixtures.
+- `RVT-ENV-001` (environment variable referenced in code but missing from
+  `.env.example`) and `RVT-ENV-002` (Compose environment key not documented),
+  each with a rule document and fixtures; `docs/environment-checks.md`
+  documents the contract and the values RVT never reads.
 - `rvt stack` with terminal and JSON output, repeatable `--ignore`, `--output`
   and `--color`; the same richer `StackModel` is embedded in `rvt check` JSON.
 - Workspace discovery for npm, pnpm, Yarn and Bun layouts, backed by a
@@ -56,6 +60,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cannot run makes the result `incomplete` (exit `2`).
 - A real-Knip smoke test in CI, `docs/tools/knip.md` and
   `docs/process-execution.md`.
+- `tools.trivy` configuration (activation, executable path, profiles and
+  timeout), additive to config v1.
+- The Trivy adapter for vulnerability and secret findings: native ids
+  `trivy:<VulnerabilityID>` and `trivy:secret:<RuleID>`, severity mapping and
+  secret values (`Match`, `Code`) dropped before they reach any output.
+- Database metadata (version, last update) recorded from `trivy --version`
+  when Trivy exposes it; a missing database or binary is `unavailable` with an
+  update hint, never a pass.
+- A real-Trivy smoke test in one pinned CI cell with a downloaded database,
+  and `docs/tools/trivy.md`.
 
 ## [0.1.0] - 2026-08-14
 

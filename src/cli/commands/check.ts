@@ -134,7 +134,7 @@ export async function runCheck(
   for (const rule of selection.selected) {
     const ruleStartMs = performance.now();
     try {
-      const outcome = await rule.run({ root: stack.root, stack });
+      const outcome = await rule.run({ root: stack.root, stack, ignore });
       runs.push({ rule, outcome, durationMs: elapsedMs(ruleStartMs) });
     } catch (error) {
       streams.stderr.write(`rvt check: ${rule.id} failed: ${errorMessage(error)}\n`);

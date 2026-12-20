@@ -8,6 +8,8 @@ export interface RuleContext {
   /** Absolute, normalized repository root. */
   root: string;
   stack: StackModel;
+  /** Effective root-relative ignore globs (config + CLI union), when available. */
+  ignore?: readonly string[];
 }
 
 /**

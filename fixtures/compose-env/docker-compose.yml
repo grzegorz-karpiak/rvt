@@ -1,0 +1,12 @@
+services:
+  web:
+    image: nginx:alpine
+    environment:
+      API_URL: https://example.test
+      API_TOKEN: compose-Secret-Sentinel
+    env_file:
+      - .env
+  worker:
+    environment:
+      - WORKER_TOKEN=another-Secret-Sentinel
+      - DEBUG

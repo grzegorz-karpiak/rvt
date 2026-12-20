@@ -1,3 +1,5 @@
+import { env001UndocumentedRule } from "../../checks/env/env-001-undocumented.js";
+import { env002ComposeEnvRule } from "../../checks/env/env-002-compose-env.js";
 import { pkg001ManifestRule } from "../../checks/package/pkg-001-manifest.js";
 import { pkg002LockfilesRule } from "../../checks/package/pkg-002-lockfiles.js";
 import { pkg003NodeVersionRule } from "../../checks/package/pkg-003-node-version.js";
@@ -10,6 +12,8 @@ export const BUILTIN_RULES: readonly RuleDefinition[] = [
   pkg002LockfilesRule,
   pkg003NodeVersionRule,
   ws001WorkspacesRule,
+  env001UndocumentedRule,
+  env002ComposeEnvRule,
 ];
 
 export function listRules(): readonly RuleDefinition[] {

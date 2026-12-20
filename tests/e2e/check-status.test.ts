@@ -57,22 +57,32 @@ describe("rvt check statuses", () => {
 
     expect(terminal.exitCode).toBe(0);
     expect(terminal.stderr).toBe("");
-    expect(terminal.stdout).toContain(`Checks: ${listRules().length} passed, 2 skipped`);
+    expect(terminal.stdout).toContain(
+      `Checks: ${listRules().length - 2} passed, 2 skipped, 2 not applicable`,
+    );
     // The only warnings are the profile-excluded tools: quick is built-ins only.
     expect(terminal.stdout).toContain('SKIPPED  tool:knip  not included in profile "quick"');
     expect(terminal.stdout).toContain('SKIPPED  tool:trivy  not included in profile "quick"');
     expect(terminal.stdout).toContain("Result: PASSED WITH WARNINGS");
-    expect(terminal.stdout).not.toContain("NOT APPLICABLE");
+    // No .env.example at the root: both environment rules are honestly not applicable.
+    expect(terminal.stdout).toContain(
+      "NOT APPLICABLE  builtin:RVT-ENV-001  no .env.example at the project root",
+    );
+    expect(terminal.stdout).toContain(
+      "NOT APPLICABLE  builtin:RVT-ENV-002  no .env.example at the project root",
+    );
 
     expect(envelope.run).toMatchObject({
       profile: "quick",
       status: "passed_with_warnings",
       exitCode: 0,
     });
+    const builtins = envelope.checks.filter((check) => check.kind === "builtin");
     expect(
-      envelope.checks
-        .filter((check) => check.kind === "builtin")
-        .every((check) => check.status === "passed"),
+      builtins.filter((check) => check.status === "not_applicable").map((check) => check.checkId),
+    ).toEqual(["builtin:RVT-ENV-001", "builtin:RVT-ENV-002"]);
+    expect(
+      builtins.every((check) => check.status === "passed" || check.status === "not_applicable"),
     ).toBe(true);
     expect(envelope.checks.find((check) => check.checkId === "tool:knip")).toMatchObject({
       status: "skipped",
@@ -138,7 +148,7 @@ describe("rvt check statuses", () => {
 
     expect(terminal.exitCode).toBe(0);
     expect(terminal.stderr).toBe("");
-    expect(terminal.stdout).toContain("1 not applicable");
+    expect(terminal.stdout).toContain("3 not applicable");
     expect(terminal.stdout).toContain(
       "NOT APPLICABLE  builtin:RVT-WS-001  no workspace declaration detected",
     );
@@ -153,7 +163,7 @@ describe("rvt check statuses", () => {
       status: "not_applicable",
       reason: "no workspace declaration detected",
     });
-    expect(envelope.summary.checks.byStatus.not_applicable).toBe(1);
+    expect(envelope.summary.checks.byStatus.not_applicable).toBe(3);
     expect(envelope.summary.checks.byStatus.skipped).toBe(2);
   });
 

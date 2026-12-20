@@ -115,10 +115,12 @@ node bin/rvt.js rules list --format json
 - [`RVT-PKG-002`](./docs/rules/RVT-PKG-002.md) - conflicting package-manager lockfiles in one directory. Severity `high` by default, so it blocks under the default `--fail-on high`.
 - [`RVT-PKG-003`](./docs/rules/RVT-PKG-003.md) - a Node version declaration (`.nvmrc`, `.node-version`) that does not satisfy `engines.node`. Severity `medium` by default.
 - [`RVT-WS-001`](./docs/rules/RVT-WS-001.md) - workspace declaration inconsistency (duplicate package names, empty globs, dangling `workspace:` dependencies). Severity `medium` by default; `not applicable` when no workspace is declared.
+- [`RVT-ENV-001`](./docs/rules/RVT-ENV-001.md) - an environment variable referenced in JS/TS code that is missing from `.env.example`. Severity `medium` by default; dynamic access is a note, not a finding.
+- [`RVT-ENV-002`](./docs/rules/RVT-ENV-002.md) - a Docker Compose environment key that is missing from `.env.example`. Severity `medium` by default; values are never read.
 
 ## Tools
 
-`rvt check` can run external tools alongside the built-in rules. Knip is the first integration:
+`rvt check` can run external tools alongside the built-in rules. Knip and Trivy are integrated:
 
 ```bash
 node bin/rvt.js tools list        # readiness: path, version, supported range
@@ -126,14 +128,16 @@ node bin/rvt.js tools check       # exit 2 only when a required tool is unready
 node bin/rvt.js check --profile ci
 ```
 
-Tools are configured under `tools.knip` in `rvt.config.json` (activation `auto`, `required` or `disabled`, executable path, profiles and timeout); the `quick` profile never runs external tools. A missing tool is reported as `unavailable`, never as a pass, and a `required` tool that cannot run makes the run `incomplete` (exit `2`). See [Knip integration](./docs/tools/knip.md) and [process execution](./docs/process-execution.md).
+Tools are configured under `tools.knip` and `tools.trivy` in `rvt.config.json` (activation `auto`, `required` or `disabled`, executable path, profiles and timeout); the `quick` profile never runs external tools. A missing tool or database is reported as `unavailable`, never as a pass, and a `required` tool that cannot run makes the run `incomplete` (exit `2`). See [Knip integration](./docs/tools/knip.md), [Trivy integration](./docs/tools/trivy.md) and [process execution](./docs/process-execution.md).
 
 ## Documentation
 
 - [`docs/config.md`](./docs/config.md) - configuration schema, precedence, commands and the inventory
 - [`docs/stack-detection.md`](./docs/stack-detection.md) - stack signals, ignore policy and ambiguity rules
 - [`docs/profiles.md`](./docs/profiles.md) - profiles, rule selection, check statuses and exit codes
+- [`docs/environment-checks.md`](./docs/environment-checks.md) - the environment contract, what is never read and the ENV rules' limits
 - [`docs/tools/knip.md`](./docs/tools/knip.md) - Knip integration: versions, configuration, mapping and limits
+- [`docs/tools/trivy.md`](./docs/tools/trivy.md) - Trivy integration: scanners, database lifecycle, mapping and limits
 - [`docs/process-execution.md`](./docs/process-execution.md) - the process boundary, failure codes and redaction
 - [`planning/implementation-plan.md`](./planning/implementation-plan.md) - recommendation, decisions and document index
 - [`planning/implementation-stages.md`](./planning/implementation-stages.md) - authoritative short vertical stages

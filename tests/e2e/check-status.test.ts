@@ -148,9 +148,12 @@ describe("rvt check statuses", () => {
 
     expect(terminal.exitCode).toBe(0);
     expect(terminal.stderr).toBe("");
-    expect(terminal.stdout).toContain("3 not applicable");
+    expect(terminal.stdout).toContain("4 not applicable");
     expect(terminal.stdout).toContain(
       "NOT APPLICABLE  builtin:RVT-WS-001  no workspace declaration detected",
+    );
+    expect(terminal.stdout).toContain(
+      "NOT APPLICABLE  builtin:RVT-DOCKER-001  no Dockerfile or Docker Compose file detected",
     );
     // The warning comes from the profile-excluded tool, not from not_applicable
     // (the policy itself is covered by the report-assembly unit tests).
@@ -163,7 +166,7 @@ describe("rvt check statuses", () => {
       status: "not_applicable",
       reason: "no workspace declaration detected",
     });
-    expect(envelope.summary.checks.byStatus.not_applicable).toBe(3);
+    expect(envelope.summary.checks.byStatus.not_applicable).toBe(4);
     expect(envelope.summary.checks.byStatus.skipped).toBe(2);
   });
 

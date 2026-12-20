@@ -1,3 +1,4 @@
+import { docker001PortRule } from "../../checks/docker/docker-001-port.js";
 import { env001UndocumentedRule } from "../../checks/env/env-001-undocumented.js";
 import { env002ComposeEnvRule } from "../../checks/env/env-002-compose-env.js";
 import { pkg001ManifestRule } from "../../checks/package/pkg-001-manifest.js";
@@ -14,6 +15,7 @@ export const BUILTIN_RULES: readonly RuleDefinition[] = [
   ws001WorkspacesRule,
   env001UndocumentedRule,
   env002ComposeEnvRule,
+  docker001PortRule,
 ];
 
 export function listRules(): readonly RuleDefinition[] {

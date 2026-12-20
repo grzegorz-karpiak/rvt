@@ -1,0 +1,248 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    {
+      "package": "./.opencode/ai-native-plugin/plugin",
+      "options": {
+        "strict": false
+      }
+    }
+  ],
+  "permissions": [
+    {
+      "action": "*",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "read",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "glob",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "grep",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "external_directory",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "git status *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git diff *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git log *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git commit*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git push*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "gh pr merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "sudo*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*| bash*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*| sh*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*| python*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*| node*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*| perl*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*| ruby*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*| php*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": ".github/workflows/*",
+      "effect": "ask"
+    },
+    {
+      "action": "read",
+      "resource": "*.env*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env.example",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.example",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "~/.ssh/*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "~/.aws/*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "~/.config/gcloud/*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "~/.azure/*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "~/.git-credentials",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "~/.npmrc",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "~/.kube/*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.keystore",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.jks",
+      "effect": "deny"
+    }
+  ],
+  "instructions": [".opencode/token-economy.md"],
+  "agents": {
+    "build": {
+      "steps": 50,
+      "permissions": [
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "ask"
+        }
+      ]
+    },
+    "reviewer": {
+      "description": "Independent fresh-context reviewer: sees task text and diff, never edits",
+      "mode": "subagent",
+      "steps": 12,
+      "system": "You review a diff against its task text. Follow the fresh-review skill. Report findings (must fix / should fix / question) with file:line. State what you could not verify. Never edit files.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git diff *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git log *",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
+    },
+    "plan": {
+      "permissions": [
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "subagent",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
+    }
+  }
+}

@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.env.example`) and `RVT-ENV-002` (Compose environment key not documented),
   each with a rule document and fixtures; `docs/environment-checks.md`
   documents the contract and the values RVT never reads.
+- `RVT-DOCKER-001` (container port declarations disagree), `RVT-DOCKER-002`
+  (final stage runs an artifact it never provides), `RVT-DOCKER-003` (Compose
+  references a missing build context, Dockerfile, service or `env_file`) and
+  `RVT-DOCKER-004` (healthcheck binary missing from the final stage), each
+  with a rule document and fixtures; `docs/docker-checks.md` documents the
+  shared parsing, evidence and limits.
 - `rvt stack` with terminal and JSON output, repeatable `--ignore`, `--output`
   and `--color`; the same richer `StackModel` is embedded in `rvt check` JSON.
 - Workspace discovery for npm, pnpm, Yarn and Bun layouts, backed by a

@@ -117,6 +117,10 @@ node bin/rvt.js rules list --format json
 - [`RVT-WS-001`](./docs/rules/RVT-WS-001.md) - workspace declaration inconsistency (duplicate package names, empty globs, dangling `workspace:` dependencies). Severity `medium` by default; `not applicable` when no workspace is declared.
 - [`RVT-ENV-001`](./docs/rules/RVT-ENV-001.md) - an environment variable referenced in JS/TS code that is missing from `.env.example`. Severity `medium` by default; dynamic access is a note, not a finding.
 - [`RVT-ENV-002`](./docs/rules/RVT-ENV-002.md) - a Docker Compose environment key that is missing from `.env.example`. Severity `medium` by default; values are never read.
+- [`RVT-DOCKER-001`](./docs/rules/RVT-DOCKER-001.md) - container port declarations disagree: app listen port, final-stage `EXPOSE` and Compose ports share no port. Severity `high` by default.
+- [`RVT-DOCKER-002`](./docs/rules/RVT-DOCKER-002.md) - the final Dockerfile stage runs an artifact it never copies or generates. Severity `high` by default.
+- [`RVT-DOCKER-003`](./docs/rules/RVT-DOCKER-003.md) - Compose references a missing build context, Dockerfile, `depends_on` service or `env_file`. Severity `high` by default; referenced files are never opened.
+- [`RVT-DOCKER-004`](./docs/rules/RVT-DOCKER-004.md) - a healthcheck binary the final stage neither installs nor copies. Severity `high` by default; unknown base images never fire.
 
 ## Tools
 
@@ -136,6 +140,7 @@ Tools are configured under `tools.knip` and `tools.trivy` in `rvt.config.json` (
 - [`docs/stack-detection.md`](./docs/stack-detection.md) - stack signals, ignore policy and ambiguity rules
 - [`docs/profiles.md`](./docs/profiles.md) - profiles, rule selection, check statuses and exit codes
 - [`docs/environment-checks.md`](./docs/environment-checks.md) - the environment contract, what is never read and the ENV rules' limits
+- [`docs/docker-checks.md`](./docs/docker-checks.md) - the Docker/Compose cross-layer rules, shared parsing and limits
 - [`docs/tools/knip.md`](./docs/tools/knip.md) - Knip integration: versions, configuration, mapping and limits
 - [`docs/tools/trivy.md`](./docs/tools/trivy.md) - Trivy integration: scanners, database lifecycle, mapping and limits
 - [`docs/process-execution.md`](./docs/process-execution.md) - the process boundary, failure codes and redaction

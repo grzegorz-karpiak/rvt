@@ -1,0 +1,11 @@
+services:
+  web:
+    build:
+      context: ./app
+      dockerfile: Dockerfile.prod
+    depends_on:
+      - ghost
+    env_file:
+      - .env.missing
+  worker:
+    build: ./missing-context

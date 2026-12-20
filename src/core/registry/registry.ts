@@ -1,5 +1,7 @@
+import { compose003ReferencesRule } from "../../checks/compose/compose-003-references.js";
 import { docker001PortRule } from "../../checks/docker/docker-001-port.js";
 import { docker002ArtifactRule } from "../../checks/docker/docker-002-artifact.js";
+import { docker004HealthcheckRule } from "../../checks/docker/docker-004-healthcheck.js";
 import { env001UndocumentedRule } from "../../checks/env/env-001-undocumented.js";
 import { env002ComposeEnvRule } from "../../checks/env/env-002-compose-env.js";
 import { pkg001ManifestRule } from "../../checks/package/pkg-001-manifest.js";
@@ -18,6 +20,8 @@ export const BUILTIN_RULES: readonly RuleDefinition[] = [
   env002ComposeEnvRule,
   docker001PortRule,
   docker002ArtifactRule,
+  compose003ReferencesRule,
+  docker004HealthcheckRule,
 ];
 
 export function listRules(): readonly RuleDefinition[] {

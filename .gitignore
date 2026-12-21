@@ -5,3 +5,11 @@ coverage/
 .rvt/cache/
 .rvt/reports/
 *.backup.*
+
+# Local-only workflow and planning material: kept on disk, not in the repository.
+scripts/
+.opencode/
+planning/
+docs/*
+!docs/rules/
+!docs/tools/

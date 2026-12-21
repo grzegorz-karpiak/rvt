@@ -62,7 +62,7 @@ export const KNIP_TOOL: ToolDefinition = {
   displayName: "Knip",
   executableNames: ["knip"],
   versionArgs: ["--version"],
-  // Pinned from the recorded Knip 5.88.1 and 6.56.2 fixtures (S5-06).
+  // Pinned from the recorded Knip 5.88.1 and 6.56.2 fixtures.
   supportedRange: ">=5 <7",
   defaultTimeoutMs: DEFAULT_TOOL_TIMEOUT_MS,
   defaultProfiles: DEFAULT_KNIP_PROFILES,
@@ -75,7 +75,7 @@ export const TRIVY_TOOL: ToolDefinition = {
   displayName: "Trivy",
   executableNames: ["trivy"],
   versionArgs: ["--version"],
-  // Pinned from the recorded Trivy 0.77.0 real run (S6-07).
+  // Pinned from the recorded Trivy 0.77.0 real run.
   supportedRange: ">=0.77 <1",
   defaultTimeoutMs: DEFAULT_TRIVY_TIMEOUT_MS,
   defaultProfiles: DEFAULT_TRIVY_PROFILES,
@@ -102,7 +102,7 @@ export const ZIZMOR_TOOL: ToolDefinition = {
   displayName: "zizmor",
   executableNames: ["zizmor"],
   versionArgs: ["--version"],
-  // Pinned from the first recorded real run (S12-06); zizmor releases are 1.x.
+  // Pinned from the first recorded real run; zizmor releases are 1.x.
   supportedRange: ">=1 <2",
   defaultTimeoutMs: DEFAULT_TOOL_TIMEOUT_MS,
   defaultProfiles: DEFAULT_ZIZMOR_PROFILES,

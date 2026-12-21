@@ -240,7 +240,7 @@ function firstLocation(result: SarifResult): Finding["location"] {
 
 /**
  * Severity: an explicit CVSS-like `security-severity` wins, then the SARIF
- * level. Documented in docs/custom-tools.md and pinned by tests.
+ * level; pinned by tests.
  */
 function severityFrom(
   securitySeverity: number | undefined,

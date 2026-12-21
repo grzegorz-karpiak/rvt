@@ -10,7 +10,7 @@ import type { ProfileName } from "../result/envelope.js";
 import type { Origin } from "../result/types.js";
 
 /**
- * What each profile may run (D-104): `quick` is built-ins only, `ci` adds
+ * What each profile may run: `quick` is built-ins only, `ci` adds
  * tools and CI custom checks, `release` adds release custom checks on top.
  * The registry holds built-ins only until stages 5 and 9, so membership is
  * modelled here as data.

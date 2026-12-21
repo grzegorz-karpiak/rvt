@@ -15,28 +15,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rvt init` (stack detection, `--dry-run`, never overwrites) and `rvt sync`
   (plus `--dry-run`) with the committed `.rvt/stack.json` inventory, atomic
   writes and added/removed/changed diffs.
-- `docs/config.md` documenting the schema, precedence, commands and inventory
-  ownership.
 - Profiles `quick`, `ci` and `release` with `--profile` and repeatable `--rule`
   selection; a rule excluded by the profile or the selection is reported as
   `skipped` with a reason instead of disappearing.
 - Six honest check statuses (`passed`, `failed`, `skipped`, `not_applicable`,
-  `unavailable`, `error`), summary counts and the overall-status algorithm,
-  documented in `docs/profiles.md`.
+  `unavailable`, `error`), summary counts and the overall-status algorithm.
 - `rvt rules list` and `rvt rules show <id>` with terminal and JSON output.
 - `RVT-PKG-002` (conflicting package-manager lockfiles), `RVT-PKG-003` (Node
   version declaration does not satisfy `engines.node`) and `RVT-WS-001`
   (workspace declaration inconsistency), each with a rule document and fixtures.
 - `RVT-ENV-001` (environment variable referenced in code but missing from
   `.env.example`) and `RVT-ENV-002` (Compose environment key not documented),
-  each with a rule document and fixtures; `docs/environment-checks.md`
-  documents the contract and the values RVT never reads.
+  each with a rule document and fixtures.
 - `RVT-DOCKER-001` (container port declarations disagree), `RVT-DOCKER-002`
   (final stage runs an artifact it never provides), `RVT-DOCKER-003` (Compose
   references a missing build context, Dockerfile, service or `env_file`) and
   `RVT-DOCKER-004` (healthcheck binary missing from the final stage), each
-  with a rule document and fixtures; `docs/docker-checks.md` documents the
-  shared parsing, evidence and limits.
+  with a rule document and fixtures.
 - `rvt stack` with terminal and JSON output, repeatable `--ignore`, `--output`
   and `--color`; the same richer `StackModel` is embedded in `rvt check` JSON.
 - Workspace discovery for npm, pnpm, Yarn and Bun layouts, backed by a
@@ -44,8 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Framework/application detection for Next.js, React, NestJS, Vue, Vite,
   Fastify and Express, with evidence and explicit ambiguity records.
 - Dockerfile, Compose and GitHub Actions workflow discovery.
-- `docs/stack-detection.md` documenting signals, the ignore policy, ambiguity
-  rules and current limitations.
 - A shell-free process executor for external tools: literal arguments,
   byte-capped stdout/stderr, per-run timeout with process-tree kill, abort
   handling and typed failure codes (`RVT_PROCESS_TIMEOUT`, `RVT_OUTPUT_LIMIT`,
@@ -64,8 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rvt check` now runs selected external tools alongside the built-in rules and
   reports `skipped`, `unavailable` and `error` honestly; a `required` tool that
   cannot run makes the result `incomplete` (exit `2`).
-- A real-Knip smoke test in CI, `docs/tools/knip.md` and
-  `docs/process-execution.md`.
+- A real-Knip smoke test in CI and `docs/tools/knip.md`.
 - `tools.trivy` configuration (activation, executable path, profiles and
   timeout), additive to config v1.
 - The Trivy adapter for vulnerability and secret findings: native ids
@@ -85,8 +77,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `custom:<id>:<ruleId>` ids and RVT-filled sources).
 - `--no-custom` and `--rule custom:<id>` selection; `quick` never runs custom
   checks and an excluded check is reported as `skipped` with a reason.
-- `docs/custom-checks.md` documenting the trusted-code warning, the output
-  contract, environment modes and limits.
 - `customTools` configuration: user-declared external scanners that emit RVT
   JSON or SARIF 2.1.0, with the same bounded execution and environment model as
   custom checks; additive to config v1.
@@ -97,13 +87,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   official schema, with rule metadata, level mapping, stable `rvt/v1`
   fingerprints and source properties; only findings with a real location are
   emitted and the JSON/terminal reports stay unchanged.
-- `--no-custom` now also skips custom tools; `docs/custom-tools.md` and
-  `docs/output-formats.md` document both directions.
+- `--no-custom` now also skips custom tools.
 
 - `RVT-CI-001` (workflow runs a package script that does not exist) and
   `RVT-CI-002` (workflow Node version does not satisfy `engines.node`), with a
-  safe workflow model, rule documents and fixtures; `docs/ci-checks.md`
-  documents the contract.
+  safe workflow model, rule documents and fixtures.
 - `tools.actionlint` configuration (activation, executable path, profiles and
   timeout), additive to config v1.
 - The actionlint adapter: one run at the root with deterministic flags, JSONL

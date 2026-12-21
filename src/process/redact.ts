@@ -16,7 +16,7 @@ export interface RedactionResult {
 
 const DEFAULT_MIN_SECRET_LENGTH = 4;
 
-/** Env names that carry secrets, per planning/integrations-plan.md §7. */
+/** Env names that carry secrets. */
 const SENSITIVE_ENV_NAME =
   /(SECRET|TOKEN|PASSWORD|PASSWD|API[_-]?KEY|PRIVATE[_-]?KEY|CREDENTIAL|AUTH|DSN)/i;
 

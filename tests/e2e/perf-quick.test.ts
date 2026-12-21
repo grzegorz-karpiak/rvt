@@ -10,7 +10,7 @@ const execFileAsync = promisify(execFile);
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const bin = path.join(repoRoot, "bin", "rvt.js");
 
-/** D-004: `quick` p95 on a 1,000-file fixture, on CI-class hardware. */
+/** `quick` p95 on a 1,000-file fixture, on CI-class hardware. */
 const P95_BUDGET_MS = 5_000;
 /** Nearest-rank p95 needs 20 samples to differ from the plain maximum. */
 const SAMPLES = 20;
@@ -39,7 +39,7 @@ describe("quick profile performance fixture", () => {
 });
 
 describe("quick profile performance", () => {
-  it(`stays within the ${P95_BUDGET_MS} ms p95 budget on ${FIXTURE_FILES} files (D-004)`, async () => {
+  it(`stays within the ${P95_BUDGET_MS} ms p95 budget on ${FIXTURE_FILES} files`, async () => {
     // The warmup proves the CLI path and the report shape before anything is timed.
     const warmup = await runQuickCheck();
     expect(warmup.report.run.profile).toBe("quick");
@@ -154,7 +154,7 @@ async function writeFixtureFile(root: string, relative: string, content: string)
 
 function sourceFile(index: number): string {
   return [
-    "// Generated for the D-004 performance fixture; the size matters, the content does not.",
+    "// Generated for the performance fixture; the size matters, the content does not.",
     `export interface Value${index} {`,
     "  readonly index: number;",
     "  readonly label: string;",

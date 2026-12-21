@@ -110,7 +110,7 @@ export function validateConfig(value: unknown, root: string): ConfigIssue[] {
     issues.push({
       pointer: error.path,
       message: error.message,
-      hint: "See docs/config.md for the accepted fields.",
+      hint: "See schema/rvt.config.schema.json for the accepted fields.",
     });
   }
   if (issues.length > 0) {

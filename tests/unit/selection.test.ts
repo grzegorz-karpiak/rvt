@@ -46,7 +46,7 @@ function ids(rules: readonly RuleDefinition[]): string[] {
 }
 
 describe("PROFILE_CAPABILITIES", () => {
-  it("models D-104: quick is built-ins only, ci adds tools, release adds release checks", () => {
+  it("models profiles: quick is built-ins only, ci adds tools, release adds release checks", () => {
     expect(PROFILE_CAPABILITIES).toEqual({
       quick: { tools: false, custom: "none" },
       ci: { tools: true, custom: "ci" },

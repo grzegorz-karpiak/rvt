@@ -64,7 +64,7 @@ export type RunInfo = Static<typeof RunInfoSchema>;
 export const RESULT_SCHEMA_VERSION = "1.0" as const;
 
 /**
- * The stable agent/CI interface (D-106). There is deliberately no random run id:
+ * The stable agent/CI interface. There is deliberately no random run id:
  * it would break determinism; the future MCP adapter keeps run handles in memory.
  */
 export const ResultEnvelopeSchema = Type.Object(

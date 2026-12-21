@@ -54,7 +54,7 @@ Global options are accepted before or after the command (`rvt --root x check` an
 | `-o, --output <file>` | file path | stdout | write the report to a file (stdout stays empty) |
 | `--color <mode>` | `auto`, `always`, `never` | `auto` | color mode; JSON output is never colored |
 | `--fail-on <severity>` | `info`, `low`, `medium`, `high`, `critical` | `high` | lowest severity that blocks the run |
-| `--profile <name>` | `quick`, `ci`, `release` | `quick` | check profile (see [profiles](./docs/profiles.md)) |
+| `--profile <name>` | `quick`, `ci`, `release` | `quick` | check profile |
 | `--rule <id>` | rule id, repeatable | all profile rules | run only the given rules (built-in or `custom:<id>`); the others are reported as `skipped` |
 | `--no-custom` | flag | off | skip every custom check and custom tool, even one named by `--rule` |
 
@@ -85,7 +85,7 @@ node bin/rvt.js stack --format json --output stack.json
 
 The terminal report lists package managers, workspaces, applications with their framework evidence, infrastructure files and ambiguity records. `--format json` prints the bare `StackModel` as exactly one document (no result envelope, since no checks run); `rvt check --format json` embeds the same model under `stack`.
 
-`rvt stack` accepts `--root`, `--format terminal|json`, `--output`, `--color` and repeatable `--ignore <glob>` (the ignore option must follow the `stack` command). `--format sarif` is refused with exit code 2. Ignore globs are root-relative POSIX patterns; absolute paths and `..` escapes are rejected. See [stack detection](./docs/stack-detection.md) for the signals, ignore policy and ambiguity rules.
+`rvt stack` accepts `--root`, `--format terminal|json`, `--output`, `--color` and repeatable `--ignore <glob>` (the ignore option must follow the `stack` command). `--format sarif` is refused with exit code 2. Ignore globs are root-relative POSIX patterns; absolute paths and `..` escapes are rejected.
 
 ## Configuration
 
@@ -100,7 +100,7 @@ node bin/rvt.js check --config ./ci.json    # explicit config
 node bin/rvt.js check --no-config           # ignore the project config
 ```
 
-An explicit CLI flag wins over the config, which wins over the default. `ignore.paths` is unioned with `--ignore`, a rule disabled in the config is reported as `skipped`, and `--config`/`--no-config` apply to `check`, `stack` and `sync`. `init` never overwrites an existing file, `sync` writes `.rvt/stack.json` atomically and `--dry-run` writes nothing. See [configuration](./docs/config.md) for the schema, precedence and inventory format.
+An explicit CLI flag wins over the config, which wins over the default. `ignore.paths` is unioned with `--ignore`, a rule disabled in the config is reported as `skipped`, and `--config`/`--no-config` apply to `check`, `stack` and `sync`. `init` never overwrites an existing file, `sync` writes `.rvt/stack.json` atomically and `--dry-run` writes nothing.
 
 ## Rules
 
@@ -135,7 +135,7 @@ node bin/rvt.js tools check       # exit 2 only when a required tool is unready
 node bin/rvt.js check --profile ci
 ```
 
-Tools are configured under `tools.knip`, `tools.trivy`, `tools.actionlint` and `tools.zizmor` in `rvt.config.json` (activation `auto`, `required` or `disabled`, executable path, profiles and timeout; zizmor also has the `online` opt-in, offline by default); the `quick` profile never runs external tools. A missing tool or database is reported as `unavailable`, never as a pass, and a `required` tool that cannot run makes the run `incomplete` (exit `2`). See [Knip integration](./docs/tools/knip.md), [Trivy integration](./docs/tools/trivy.md), [actionlint integration](./docs/tools/actionlint.md), [zizmor integration](./docs/tools/zizmor.md) and [process execution](./docs/process-execution.md).
+Tools are configured under `tools.knip`, `tools.trivy`, `tools.actionlint` and `tools.zizmor` in `rvt.config.json` (activation `auto`, `required` or `disabled`, executable path, profiles and timeout; zizmor also has the `online` opt-in, offline by default); the `quick` profile never runs external tools. A missing tool or database is reported as `unavailable`, never as a pass, and a `required` tool that cannot run makes the run `incomplete` (exit `2`). See [Knip integration](./docs/tools/knip.md), [Trivy integration](./docs/tools/trivy.md), [actionlint integration](./docs/tools/actionlint.md) and [zizmor integration](./docs/tools/zizmor.md).
 
 ## Custom checks
 
@@ -147,7 +147,7 @@ node bin/rvt.js check --profile ci --rule custom:timeout
 node bin/rvt.js check --profile ci --no-custom
 ```
 
-`output: "rvt-json"` reads a strict `{ "findings": [...] }` document from stdout; the default `exit-code` mode turns a non-zero exit into one finding. The `quick` profile never runs custom checks, a timeout or invalid payload is an `error` (never a pass), and stdout/stderr are redacted before they reach the report. Custom checks are trusted local code: RVT bounds them but does not sandbox them. See [custom checks](./docs/custom-checks.md).
+`output: "rvt-json"` reads a strict `{ "findings": [...] }` document from stdout; the default `exit-code` mode turns a non-zero exit into one finding. The `quick` profile never runs custom checks, a timeout or invalid payload is an `error` (never a pass), and stdout/stderr are redacted before they reach the report. Custom checks are trusted local code: RVT bounds them but does not sandbox them.
 
 ## Custom tools and SARIF
 
@@ -158,28 +158,14 @@ node bin/rvt.js check --profile ci
 node bin/rvt.js check --profile ci --format sarif --output rvt.sarif
 ```
 
-Custom tools appear as `tool:<id>`, run in the `ci`/`release` profiles only, and keep the original scanner name and native rule id in the findings. SARIF input is strict: an unsupported version or malformed document is an `error`, never an empty pass. The exported SARIF 2.1.0 document validates against the official schema and carries stable fingerprints plus the source metadata of every finding (only findings with a real location can be represented). See [custom tools](./docs/custom-tools.md) and [output formats](./docs/output-formats.md).
+Custom tools appear as `tool:<id>`, run in the `ci`/`release` profiles only, and keep the original scanner name and native rule id in the findings. SARIF input is strict: an unsupported version or malformed document is an `error`, never an empty pass. The exported SARIF 2.1.0 document validates against the official schema and carries stable fingerprints plus the source metadata of every finding (only findings with a real location can be represented).
 
 ## Documentation
 
-- [`docs/config.md`](./docs/config.md) - configuration schema, precedence, commands and the inventory
-- [`docs/stack-detection.md`](./docs/stack-detection.md) - stack signals, ignore policy and ambiguity rules
-- [`docs/profiles.md`](./docs/profiles.md) - profiles, rule selection, check statuses and exit codes
-- [`docs/environment-checks.md`](./docs/environment-checks.md) - the environment contract, what is never read and the ENV rules' limits
-- [`docs/docker-checks.md`](./docs/docker-checks.md) - the Docker/Compose cross-layer rules, shared parsing and limits
-- [`docs/ci-checks.md`](./docs/ci-checks.md) - the GitHub Actions CI rules, workflow parsing and limits
-- [`docs/custom-checks.md`](./docs/custom-checks.md) - custom checks: configuration, output contract, environment modes and limits
-- [`docs/custom-tools.md`](./docs/custom-tools.md) - custom tools: SARIF and RVT JSON ingestion, source metadata and statuses
-- [`docs/output-formats.md`](./docs/output-formats.md) - terminal, JSON envelope and SARIF export, and determinism
 - [`docs/tools/knip.md`](./docs/tools/knip.md) - Knip integration: versions, configuration, mapping and limits
 - [`docs/tools/trivy.md`](./docs/tools/trivy.md) - Trivy integration: scanners, database lifecycle, mapping and limits
 - [`docs/tools/actionlint.md`](./docs/tools/actionlint.md) - actionlint integration: versions, configuration, JSONL mapping and limits
 - [`docs/tools/zizmor.md`](./docs/tools/zizmor.md) - zizmor integration: offline default, online opt-in, JSON v1 mapping and limits
-- [`docs/process-execution.md`](./docs/process-execution.md) - the process boundary, failure codes and redaction
-- [`planning/implementation-plan.md`](./planning/implementation-plan.md) - recommendation, decisions and document index
-- [`planning/implementation-stages.md`](./planning/implementation-stages.md) - authoritative short vertical stages
-- [`planning/mvp-scope.md`](./planning/mvp-scope.md) - MVP in/out scope
-- [`docs/initial/README.md`](./docs/initial/README.md) - product definition and requirements
 - [`AGENTS.md`](./AGENTS.md) - repository rules for humans and agents
 
 ## Development

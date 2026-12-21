@@ -1,5 +1,6 @@
 import type {
   ConfigFile,
+  CustomCheckConfig,
   RuleConfig,
   ToolActivation as ToolActivationInput,
 } from "../../schema/config.js";
@@ -21,8 +22,42 @@ export const DEFAULT_TOOL_TIMEOUT_MS = 300_000;
 /** Timeout of one Trivy run when the config does not set one (10 minutes: a scan with a DB is slow). */
 export const DEFAULT_TRIVY_TIMEOUT_MS = 600_000;
 
+/** Profiles that include custom checks when the check does not narrow them. */
+export const DEFAULT_CUSTOM_PROFILES: readonly ProfileName[] = ["ci", "release"];
+
+/** Timeout of one custom check when the config does not set one (2 minutes). */
+export const DEFAULT_CUSTOM_TIMEOUT_MS = 120_000;
+
+/** Severity of the generic finding an `exit-code` custom check reports on failure. */
+export const DEFAULT_CUSTOM_SEVERITY: Severity = "high";
+
 /** Activation after the boolean aliases are resolved. */
 export type ToolActivation = "auto" | "required" | "disabled";
+
+/** How a custom check builds its child environment after the defaults merge. */
+export interface EffectiveCustomEnv {
+  mode: "inherit" | "allowlist";
+  allow: string[];
+  set: Record<string, string>;
+}
+
+/** One custom check with every default resolved; consumers never re-implement a fallback. */
+export interface EffectiveCustomCheck {
+  /** Raw id from the config, e.g. "lint". */
+  id: string;
+  /** Report id, e.g. "custom:lint". */
+  checkId: string;
+  enabled: boolean;
+  profiles: ProfileName[];
+  command: { command: string; args: string[] } | null;
+  packageScript: string | null;
+  /** Root-relative working directory, "." when unset. */
+  cwd: string;
+  env: EffectiveCustomEnv;
+  timeoutMs: number;
+  output: "rvt-json" | "exit-code";
+  severity: Severity;
+}
 
 /** Effective settings of one external tool. */
 export interface EffectiveToolConfig {
@@ -46,6 +81,8 @@ export interface EffectiveConfig {
     rules: Record<string, RuleConfig>;
   };
   tools: { knip: EffectiveToolConfig; trivy: EffectiveToolConfig };
+  /** Config order is preserved; the report sorts by check id. */
+  customChecks: EffectiveCustomCheck[];
 }
 
 /** Fresh defaults per call: callers may mutate the result without leaking state. */
@@ -67,6 +104,7 @@ export function defaultConfig(): EffectiveConfig {
         timeoutMs: DEFAULT_TRIVY_TIMEOUT_MS,
       },
     },
+    customChecks: [],
   };
 }
 
@@ -96,7 +134,33 @@ export function mergeConfig(file: ConfigFile): EffectiveConfig {
   mergeToolConfig(effective.tools.knip, file.tools?.knip);
   mergeToolConfig(effective.tools.trivy, file.tools?.trivy);
 
+  effective.customChecks = (file.customChecks ?? []).map(toEffectiveCustomCheck);
+
   return effective;
+}
+
+/** One custom check from the validated file with every default filled in. */
+function toEffectiveCustomCheck(check: CustomCheckConfig): EffectiveCustomCheck {
+  return {
+    id: check.id,
+    checkId: `custom:${check.id}`,
+    enabled: check.enabled ?? true,
+    profiles: [...(check.profiles ?? DEFAULT_CUSTOM_PROFILES)],
+    command:
+      check.command === undefined
+        ? null
+        : { command: check.command.command, args: [...(check.command.args ?? [])] },
+    packageScript: check.packageScript ?? null,
+    cwd: check.cwd ?? ".",
+    env: {
+      mode: check.env?.mode ?? "inherit",
+      allow: [...(check.env?.allow ?? [])],
+      set: { ...(check.env?.set ?? {}) },
+    },
+    timeoutMs: check.timeoutMs ?? DEFAULT_CUSTOM_TIMEOUT_MS,
+    output: check.output ?? "exit-code",
+    severity: check.severity ?? DEFAULT_CUSTOM_SEVERITY,
+  };
 }
 
 /** One tool section overlaid on its effective defaults; both tools share the same fields. */

@@ -150,6 +150,34 @@ export function validateConfig(value: unknown, root: string): ConfigIssue[] {
     }
   }
 
+  const seenIds = new Set<string>();
+  (config.customChecks ?? []).forEach((check, index) => {
+    if (seenIds.has(check.id)) {
+      issues.push({
+        pointer: `/customChecks/${index}/id`,
+        message: `duplicate custom check id "${check.id}"`,
+        hint: "Give every custom check a unique id.",
+      });
+    }
+    seenIds.add(check.id);
+
+    if ((check.command === undefined) === (check.packageScript === undefined)) {
+      issues.push({
+        pointer: `/customChecks/${index}`,
+        message: "a custom check needs exactly one of command and packageScript",
+        hint: "Set either command (no shell) or packageScript (runs through the package manager).",
+      });
+    }
+
+    if (check.cwd !== undefined && escapesRoot(root, check.cwd)) {
+      issues.push({
+        pointer: `/customChecks/${index}/cwd`,
+        message: `path "${check.cwd}" escapes the project root`,
+        hint: 'Use a path relative to the project root without ".." segments.',
+      });
+    }
+  });
+
   return issues;
 }
 

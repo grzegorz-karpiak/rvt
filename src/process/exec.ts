@@ -11,8 +11,13 @@ export interface ProcessSpec {
   /** Arguments passed as an array, so no shell ever interprets them. */
   args: readonly string[];
   cwd: string;
-  /** Overrides merged over the inherited environment; never printed. */
+  /** Environment passed to the child (see `envMode`); never printed. */
   env?: NodeJS.ProcessEnv;
+  /**
+   * `inherit` (default) merges `env` over the current environment; `replace`
+   * passes `env` exactly, which is how an allowlist mode keeps everything else out.
+   */
+  envMode?: "inherit" | "replace";
   timeoutMs: number;
   maxStdoutBytes: number;
   maxStderrBytes: number;
@@ -75,7 +80,12 @@ export async function runProcess(spec: ProcessSpec): Promise<ProcessResult> {
 
   const child = spawn(spec.command, [...spec.args], {
     cwd: spec.cwd,
-    env: spec.env === undefined ? process.env : { ...process.env, ...spec.env },
+    env:
+      spec.env === undefined
+        ? process.env
+        : spec.envMode === "replace"
+          ? spec.env
+          : { ...process.env, ...spec.env },
     // Literal no-shell execution: arguments can never become commands.
     shell: false,
     stdio: ["ignore", "pipe", "pipe"],

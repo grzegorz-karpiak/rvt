@@ -49,6 +49,20 @@ describe("config schema v1", () => {
           timeoutMs: 900_000,
         },
       },
+      customChecks: [
+        {
+          id: "lint",
+          enabled: true,
+          profiles: ["ci", "release"],
+          command: { command: "node", args: ["scripts/lint.mjs"] },
+          cwd: ".",
+          env: { mode: "allowlist", allow: ["NODE_ENV"], set: { CI: "1" } },
+          timeoutMs: 120_000,
+          output: "rvt-json",
+          severity: "high",
+        },
+        { id: "migrations", packageScript: "db:check", output: "exit-code" },
+      ],
     };
     expect(Value.Check(ConfigFileSchema, config)).toBe(true);
   });
@@ -101,6 +115,48 @@ describe("config schema v1", () => {
       ["a tool timeout above the guard", { version: 1, tools: { knip: { timeoutMs: 3_600_001 } } }],
       ["a fractional tool timeout", { version: 1, tools: { knip: { timeoutMs: 1.5 } } }],
       ["an empty tool path", { version: 1, tools: { knip: { path: "" } } }],
+      ["a non-array customChecks", { version: 1, customChecks: {} }],
+      ["a custom check without an id", { version: 1, customChecks: [{ command: { command: "x" } }] }],
+      [
+        "an uppercase custom check id",
+        { version: 1, customChecks: [{ id: "Lint", command: { command: "x" } }] },
+      ],
+      [
+        "an unknown custom check key",
+        { version: 1, customChecks: [{ id: "lint", shell: true }] },
+      ],
+      [
+        "an empty custom command",
+        { version: 1, customChecks: [{ id: "lint", command: { command: "" } }] },
+      ],
+      [
+        "non-string custom command args",
+        { version: 1, customChecks: [{ id: "lint", command: { command: "x", args: [1] } }] },
+      ],
+      [
+        "an unknown custom env mode",
+        { version: 1, customChecks: [{ id: "lint", env: { mode: "clean" } }] },
+      ],
+      [
+        "an invalid env name in allow",
+        { version: 1, customChecks: [{ id: "lint", env: { allow: ["BAD-NAME"] } }] },
+      ],
+      [
+        "an unknown custom output",
+        { version: 1, customChecks: [{ id: "lint", output: "junit" }] },
+      ],
+      [
+        "a zero custom timeout",
+        { version: 1, customChecks: [{ id: "lint", timeoutMs: 0 }] },
+      ],
+      [
+        "a custom timeout above the guard",
+        { version: 1, customChecks: [{ id: "lint", timeoutMs: 3_600_001 }] },
+      ],
+      [
+        "an unknown custom severity",
+        { version: 1, customChecks: [{ id: "lint", severity: "blocker" }] },
+      ],
     ];
 
     for (const [name, value] of cases) {

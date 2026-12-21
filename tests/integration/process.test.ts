@@ -97,6 +97,27 @@ describe("runProcess", () => {
     }
   });
 
+  it("replaces the environment exactly when envMode is replace", async () => {
+    const { dir, file } = await script(
+      'process.stdout.write(JSON.stringify({ value: process.env.RVT_TEST_VALUE ?? null, path: process.env.PATH ?? null }));',
+    );
+
+    const result = await runProcess(
+      spec({
+        command: process.execPath,
+        args: [file],
+        cwd: dir,
+        env: { RVT_TEST_VALUE: "only-this" },
+        envMode: "replace",
+      }),
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(JSON.parse(result.stdout)).toEqual({ value: "only-this", path: null });
+    }
+  });
+
   it("runs in the requested working directory", async () => {
     const { dir, file } = await script("process.stdout.write(process.cwd());");
 

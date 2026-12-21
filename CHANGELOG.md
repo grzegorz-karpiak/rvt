@@ -108,6 +108,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   timeout, offline assertion, online opt-in, disabled and required-missing)
   plus a real-zizmor smoke test in one pinned CI cell, and
   `docs/tools/zizmor.md`.
+- The `rvt-verify` agent Skill (`skills/rvt-verify/`): the documented agent loop
+  (quick JSON check, statuses and findings, `rvt rules show`, fix, `--rule`
+  rerun, CI gate, honest report), the six statuses and non-negotiable safety
+  rules, with `findings.md`, `profiles.md` and `troubleshooting.md` references.
+- `docs/agent-workflow.md` with host installation notes and the
+  `docs/snippets/AGENTS.rvt.md` snippet template, which is never written
+  automatically (RVT creates or modifies no `AGENTS.md`).
+- `tests/skill/run-skill-commands.mjs`: extracts every `rvt` command from the
+  Skill, runs it on a temp copy of a fixture, asserts per-command exit-code sets,
+  parses `--format json` output and checks the relative links.
 
 ## [0.1.0] - 2026-08-14
 

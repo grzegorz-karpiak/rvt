@@ -160,8 +160,16 @@ node bin/rvt.js check --profile ci --format sarif --output rvt.sarif
 
 Custom tools appear as `tool:<id>`, run in the `ci`/`release` profiles only, and keep the original scanner name and native rule id in the findings. SARIF input is strict: an unsupported version or malformed document is an `error`, never an empty pass. The exported SARIF 2.1.0 document validates against the official schema and carries stable fingerprints plus the source metadata of every finding (only findings with a real location can be represented).
 
+## Agent workflow
+
+Coding agents follow the same loop as a developer: run the quick profile as JSON, read the statuses and findings, open a rule's documentation, fix the cause, rerun the affected rule, and finish with the CI profile. The `rvt-verify` Skill packages that loop with the six statuses, the safety rules (never weaken a rule or silence a finding, never report an unverified status as passed) and per-host installation notes:
+
+- [`skills/rvt-verify/SKILL.md`](./skills/rvt-verify/SKILL.md) - the Skill and its findings, profiles and troubleshooting references
+- [`docs/agent-workflow.md`](./docs/agent-workflow.md) - host installation and the optional `AGENTS.md` snippet
+
 ## Documentation
 
+- [`docs/agent-workflow.md`](./docs/agent-workflow.md) - agent loop, host installation and the `AGENTS.md` snippet
 - [`docs/tools/knip.md`](./docs/tools/knip.md) - Knip integration: versions, configuration, mapping and limits
 - [`docs/tools/trivy.md`](./docs/tools/trivy.md) - Trivy integration: scanners, database lifecycle, mapping and limits
 - [`docs/tools/actionlint.md`](./docs/tools/actionlint.md) - actionlint integration: versions, configuration, JSONL mapping and limits

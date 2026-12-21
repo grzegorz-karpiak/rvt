@@ -50,13 +50,13 @@ Global options are accepted before or after the command (`rvt --root x check` an
 | Option | Values | Default | Meaning |
 | --- | --- | --- | --- |
 | `-r, --root <dir>` | directory | current directory | project root |
-| `-f, --format <fmt>` | `terminal`, `json`, `sarif` | `terminal` | output format; `sarif` is refused until the SARIF reporter lands |
+| `-f, --format <fmt>` | `terminal`, `json`, `sarif` | `terminal` | output format; `sarif` is available for `rvt check` |
 | `-o, --output <file>` | file path | stdout | write the report to a file (stdout stays empty) |
 | `--color <mode>` | `auto`, `always`, `never` | `auto` | color mode; JSON output is never colored |
 | `--fail-on <severity>` | `info`, `low`, `medium`, `high`, `critical` | `high` | lowest severity that blocks the run |
 | `--profile <name>` | `quick`, `ci`, `release` | `quick` | check profile (see [profiles](./docs/profiles.md)) |
 | `--rule <id>` | rule id, repeatable | all profile rules | run only the given rules (built-in or `custom:<id>`); the others are reported as `skipped` |
-| `--no-custom` | flag | off | skip every custom check, even one named by `--rule` |
+| `--no-custom` | flag | off | skip every custom check and custom tool, even one named by `--rule` |
 
 `--profile`, `--rule` and `--no-custom` only affect `rvt check`.
 
@@ -147,6 +147,17 @@ node bin/rvt.js check --profile ci --no-custom
 
 `output: "rvt-json"` reads a strict `{ "findings": [...] }` document from stdout; the default `exit-code` mode turns a non-zero exit into one finding. The `quick` profile never runs custom checks, a timeout or invalid payload is an `error` (never a pass), and stdout/stderr are redacted before they reach the report. Custom checks are trusted local code: RVT bounds them but does not sandbox them. See [custom checks](./docs/custom-checks.md).
 
+## Custom tools and SARIF
+
+Any local scanner that emits RVT JSON or SARIF 2.1.0 can be plugged in under `customTools`, and `rvt check` can export its own report as SARIF for code scanning:
+
+```bash
+node bin/rvt.js check --profile ci
+node bin/rvt.js check --profile ci --format sarif --output rvt.sarif
+```
+
+Custom tools appear as `tool:<id>`, run in the `ci`/`release` profiles only, and keep the original scanner name and native rule id in the findings. SARIF input is strict: an unsupported version or malformed document is an `error`, never an empty pass. The exported SARIF 2.1.0 document validates against the official schema and carries stable fingerprints plus the source metadata of every finding (only findings with a real location can be represented). See [custom tools](./docs/custom-tools.md) and [output formats](./docs/output-formats.md).
+
 ## Documentation
 
 - [`docs/config.md`](./docs/config.md) - configuration schema, precedence, commands and the inventory
@@ -155,6 +166,8 @@ node bin/rvt.js check --profile ci --no-custom
 - [`docs/environment-checks.md`](./docs/environment-checks.md) - the environment contract, what is never read and the ENV rules' limits
 - [`docs/docker-checks.md`](./docs/docker-checks.md) - the Docker/Compose cross-layer rules, shared parsing and limits
 - [`docs/custom-checks.md`](./docs/custom-checks.md) - custom checks: configuration, output contract, environment modes and limits
+- [`docs/custom-tools.md`](./docs/custom-tools.md) - custom tools: SARIF and RVT JSON ingestion, source metadata and statuses
+- [`docs/output-formats.md`](./docs/output-formats.md) - terminal, JSON envelope and SARIF export, and determinism
 - [`docs/tools/knip.md`](./docs/tools/knip.md) - Knip integration: versions, configuration, mapping and limits
 - [`docs/tools/trivy.md`](./docs/tools/trivy.md) - Trivy integration: scanners, database lifecycle, mapping and limits
 - [`docs/process-execution.md`](./docs/process-execution.md) - the process boundary, failure codes and redaction

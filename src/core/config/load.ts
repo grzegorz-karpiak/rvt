@@ -178,8 +178,37 @@ export function validateConfig(value: unknown, root: string): ConfigIssue[] {
     }
   });
 
+  const seenToolIds = new Set<string>();
+  (config.customTools ?? []).forEach((tool, index) => {
+    if (builtinToolIds.has(tool.id)) {
+      issues.push({
+        pointer: `/customTools/${index}/id`,
+        message: `"${tool.id}" is a built-in tool id`,
+        hint: "Choose another id; built-in tools are configured under tools.<id>.",
+      });
+    } else if (seenToolIds.has(tool.id)) {
+      issues.push({
+        pointer: `/customTools/${index}/id`,
+        message: `duplicate custom tool id "${tool.id}"`,
+        hint: "Give every custom tool a unique id.",
+      });
+    }
+    seenToolIds.add(tool.id);
+
+    if (tool.cwd !== undefined && escapesRoot(root, tool.cwd)) {
+      issues.push({
+        pointer: `/customTools/${index}/cwd`,
+        message: `path "${tool.cwd}" escapes the project root`,
+        hint: 'Use a path relative to the project root without ".." segments.',
+      });
+    }
+  });
+
   return issues;
 }
+
+/** Tool ids owned by the built-in registry; a custom tool may not shadow them. */
+const builtinToolIds: ReadonlySet<string> = new Set(["knip", "trivy"]);
 
 /** Renders issues for stderr: one `file#/pointer: message` line plus its hint each. */
 export function formatConfigIssues(file: string, issues: readonly ConfigIssue[]): string {

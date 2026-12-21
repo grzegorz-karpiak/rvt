@@ -63,6 +63,19 @@ describe("config schema v1", () => {
         },
         { id: "migrations", packageScript: "db:check", output: "exit-code" },
       ],
+      customTools: [
+        {
+          id: "my-scanner",
+          enabled: true,
+          profiles: ["ci"],
+          command: { command: "node", args: ["scanner.mjs"] },
+          cwd: "tools",
+          env: { mode: "allowlist", allow: ["CI"] },
+          timeoutMs: 60_000,
+          output: "sarif",
+          severity: "medium",
+        },
+      ],
     };
     expect(Value.Check(ConfigFileSchema, config)).toBe(true);
   });
@@ -150,6 +163,40 @@ describe("config schema v1", () => {
       [
         "an unknown custom severity",
         { version: 1, customChecks: [{ id: "lint", severity: "blocker" }] },
+      ],
+      ["a non-array customTools", { version: 1, customTools: {} }],
+      [
+        "a custom tool without a command",
+        { version: 1, customTools: [{ id: "s", output: "sarif" }] },
+      ],
+      [
+        "a custom tool without an output",
+        { version: 1, customTools: [{ id: "s", command: { command: "x" } }] },
+      ],
+      [
+        "an unknown custom tool output",
+        { version: 1, customTools: [{ id: "s", command: { command: "x" }, output: "junit" }] },
+      ],
+      [
+        "an unknown custom tool key",
+        {
+          version: 1,
+          customTools: [{ id: "s", command: { command: "x" }, output: "sarif", shell: true }],
+        },
+      ],
+      [
+        "an uppercase custom tool id",
+        {
+          version: 1,
+          customTools: [{ id: "Scanner", command: { command: "x" }, output: "sarif" }],
+        },
+      ],
+      [
+        "a zero custom tool timeout",
+        {
+          version: 1,
+          customTools: [{ id: "s", command: { command: "x" }, output: "sarif", timeoutMs: 0 }],
+        },
       ],
     ];
 

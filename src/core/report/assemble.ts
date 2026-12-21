@@ -2,6 +2,7 @@ import type { RuleConfig } from "../../schema/config.js";
 import { evaluatePolicy } from "../policy/evaluate.js";
 import { listAdapters } from "../registry/adapters.js";
 import type { CustomCheckRun } from "../registry/custom.js";
+import type { CustomToolRun } from "../registry/custom-tools.js";
 import { listRules } from "../registry/registry.js";
 import type { RuleDefinition, RuleOutcome } from "../registry/types.js";
 import {
@@ -14,7 +15,12 @@ import {
 import { sortChecks, sortFindings } from "../result/sort.js";
 import type { CheckExecution, Finding, Severity } from "../result/types.js";
 import type { ToolRun } from "../scheduler/execute.js";
-import type { SkippedCustomCheck, SkippedRule, SkippedTool } from "../scheduler/select.js";
+import type {
+  SkippedCustomCheck,
+  SkippedCustomTool,
+  SkippedRule,
+  SkippedTool,
+} from "../scheduler/select.js";
 import type { StackModel } from "../stack/model.js";
 
 export interface RuleRun {
@@ -47,6 +53,10 @@ export interface AssembleInput {
   customRuns?: readonly CustomCheckRun[];
   /** Custom checks excluded by the profile, `--no-custom` or config. */
   skippedCustom?: readonly SkippedCustomCheck[];
+  /** Custom tools that ran (or failed to run), assembled after the custom checks. */
+  customToolRuns?: readonly CustomToolRun[];
+  /** Custom tools excluded by the profile or config. */
+  skippedCustomTools?: readonly SkippedCustomTool[];
   /** Check ids that must succeed; a required tool that did not answer makes the run incomplete. */
   requiredChecks?: readonly string[];
   /** ISO 8601, supplied by the caller so assembly stays deterministic. */
@@ -77,6 +87,8 @@ export function assembleReport(input: AssembleInput): ResultEnvelope {
     ...(input.skippedTools ?? []).map(toSkippedToolExecution),
     ...(input.customRuns ?? []).map(toCustomExecution),
     ...(input.skippedCustom ?? []).map(toSkippedCustomExecution),
+    ...(input.customToolRuns ?? []).map(toCustomToolExecution),
+    ...(input.skippedCustomTools ?? []).map(toSkippedCustomToolExecution),
   ];
   const checks = sortChecks(executions, order);
   const findings = sortFindings(checks.flatMap((check) => check.findings));
@@ -131,6 +143,23 @@ function toToolExecution({ execution }: ToolRun): CheckExecution {
 /** Custom findings get the same stable order as rule findings. */
 function toCustomExecution({ execution }: CustomCheckRun): CheckExecution {
   return { ...execution, findings: sortFindings(execution.findings) };
+}
+
+/** Custom tool findings get the same stable order as rule findings. */
+function toCustomToolExecution({ execution }: CustomToolRun): CheckExecution {
+  return { ...execution, findings: sortFindings(execution.findings) };
+}
+
+function toSkippedCustomToolExecution({ tool, reason }: SkippedCustomTool): CheckExecution {
+  return {
+    checkId: tool.checkId,
+    kind: "tool",
+    status: "skipped",
+    scope: { type: "repository" },
+    reason,
+    findings: [],
+    durationMs: 0,
+  };
 }
 
 function toSkippedCustomExecution({ check, reason }: SkippedCustomCheck): CheckExecution {

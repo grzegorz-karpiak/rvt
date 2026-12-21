@@ -1,5 +1,9 @@
 import type { RuleConfig } from "../../schema/config.js";
-import type { EffectiveConfig, EffectiveCustomCheck } from "../config/defaults.js";
+import type {
+  EffectiveConfig,
+  EffectiveCustomCheck,
+  EffectiveCustomTool,
+} from "../config/defaults.js";
 import type { AdapterDefinition } from "../registry/adapters.js";
 import type { RuleDefinition } from "../registry/types.js";
 import type { ProfileName } from "../result/envelope.js";
@@ -220,4 +224,51 @@ export function selectCustomChecks(input: SelectCustomChecksInput): CustomSelect
   }
 
   return { checks, skippedCustom };
+}
+
+/** A custom tool excluded from the run; the report shows it as `skipped` with a reason. */
+export interface SkippedCustomTool {
+  tool: EffectiveCustomTool;
+  reason: string;
+}
+
+export interface CustomToolSelection {
+  tools: EffectiveCustomTool[];
+  skippedCustomTools: SkippedCustomTool[];
+}
+
+export interface SelectCustomToolsInput {
+  tools: readonly EffectiveCustomTool[];
+  profile: ProfileName;
+  /** `--no-custom`: skip every user-defined check and tool. */
+  noCustom?: boolean;
+}
+
+/**
+ * Splits the configured custom tools into the ones to run and the ones excluded
+ * by the profile, `--no-custom` or the tool's own `profiles`/`enabled`. Custom
+ * tools follow the same profile capabilities as built-in tools.
+ */
+export function selectCustomTools(input: SelectCustomToolsInput): CustomToolSelection {
+  const tools: EffectiveCustomTool[] = [];
+  const skippedCustomTools: SkippedCustomTool[] = [];
+
+  for (const tool of input.tools) {
+    if (input.noCustom === true) {
+      skippedCustomTools.push({ tool, reason: "disabled by --no-custom" });
+    } else if (!profileIncludes(input.profile, "tool")) {
+      skippedCustomTools.push({ tool, reason: `not included in profile "${input.profile}"` });
+    } else if (!tool.enabled) {
+      skippedCustomTools.push({ tool, reason: "disabled by config" });
+    } else if (!tool.profiles.includes(input.profile)) {
+      skippedCustomTools.push({
+        tool,
+        reason: `not included in profile "${input.profile}" by customTools[].profiles`,
+      });
+    } else {
+      tools.push(tool);
+    }
+  }
+
+  return { tools, skippedCustomTools };
 }

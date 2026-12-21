@@ -126,54 +126,37 @@ async function executeCheck(
     };
   }
 
-  const cwd = path.resolve(input.root, check.cwd);
-  if (!isInsideRoot(input.root, cwd)) {
-    return error(base, `working directory "${check.cwd}" escapes the project root`);
-  }
-
-  if (check.command === null && check.packageScript === null) {
-    return error(base, "the check has neither a command nor a package script");
-  }
-
-  const ambient = input.env ?? process.env;
-  const environment = buildEnvironment(check.env, ambient);
-  const secrets = sensitiveEnvValues(environment);
-  const invocation = customInvocation(check, input.packageManager);
-  const spec: ProcessSpec = {
-    command: invocation.command,
-    args: invocation.args,
-    cwd,
-    env: environment,
-    // The child sees exactly this environment: inherit is a snapshot of the
-    // ambient one, allowlist is a strict subset of it.
-    envMode: "replace",
+  const run = await runCustomCommand({
+    root: input.root,
+    cwd: check.cwd,
+    env: check.env,
+    command: check.command,
+    packageScript: check.packageScript,
     timeoutMs: check.timeoutMs,
-    maxStdoutBytes: CUSTOM_STDOUT_LIMIT_BYTES,
-    maxStderrBytes: CUSTOM_STDERR_LIMIT_BYTES,
+    ...(input.packageManager === undefined ? {} : { packageManager: input.packageManager }),
     ...(input.signal === undefined ? {} : { signal: input.signal }),
-  };
+    ...(input.env === undefined ? {} : { ambientEnv: input.env }),
+  });
 
-  const result = await runProcess(spec);
-
-  if (!result.ok) {
+  if (!run.ok) {
     return {
-      ...error(base, `${result.code}: ${result.message}`),
-      interrupted: result.code === "RVT_PROCESS_INTERRUPTED",
+      ...error(base, run.reason),
+      interrupted: run.interrupted,
     };
   }
 
   if (check.output === "exit-code") {
-    if (result.exitCode === 0) {
+    if (run.exitCode === 0) {
       return { execution: { ...base, status: "passed", findings: [] }, interrupted: false };
     }
     const finding = exitCodeFinding({
       checkId: check.checkId,
-      exitCode: result.exitCode,
-      signal: result.signal,
+      exitCode: run.exitCode,
+      signal: run.signal,
       severity: check.severity,
-      ...(result.stderr.trim() === ""
+      ...(run.stderr.trim() === ""
         ? {}
-        : { stderrExcerpt: stderrExcerpt(result.stderr, secrets) }),
+        : { stderrExcerpt: stderrExcerpt(run.stderr, run.secrets) }),
     });
     return {
       execution: { ...base, status: "failed", findings: [finding] },
@@ -181,9 +164,14 @@ async function executeCheck(
     };
   }
 
-  const parsed = parseRvtJson({ stdout: result.stdout, checkId: check.checkId, secrets });
+  const parsed = parseRvtJson({
+    stdout: run.stdout,
+    checkId: check.checkId,
+    secrets: run.secrets,
+    defaultSeverity: check.severity,
+  });
   if (!parsed.ok) {
-    const exit = result.exitCode === null ? "" : ` (command exited with code ${result.exitCode})`;
+    const exit = run.exitCode === null ? "" : ` (command exited with code ${run.exitCode})`;
     return error(base, `${parsed.code}: ${parsed.message}${exit}`);
   }
 
@@ -196,7 +184,7 @@ async function executeCheck(
 
   // A valid empty payload with a non-zero exit is still a failure: the command
   // said something went wrong even though it reported no finding.
-  if (result.exitCode !== 0) {
+  if (run.exitCode !== 0) {
     return {
       execution: {
         ...base,
@@ -204,12 +192,12 @@ async function executeCheck(
         findings: [
           exitCodeFinding({
             checkId: check.checkId,
-            exitCode: result.exitCode,
-            signal: result.signal,
+            exitCode: run.exitCode,
+            signal: run.signal,
             severity: check.severity,
-            ...(result.stderr.trim() === ""
+            ...(run.stderr.trim() === ""
               ? {}
-              : { stderrExcerpt: stderrExcerpt(result.stderr, secrets) }),
+              : { stderrExcerpt: stderrExcerpt(run.stderr, run.secrets) }),
           }),
         ],
       },
@@ -218,6 +206,105 @@ async function executeCheck(
   }
 
   return { execution: { ...base, status: "passed", findings: [] }, interrupted: false };
+}
+
+/** What one bounded custom command produced, or why it produced nothing trustworthy. */
+export interface RunCustomCommandInput {
+  /** Absolute, normalized repository root. */
+  root: string;
+  /** Raw `cwd` from the config; resolved against the root and confined to it. */
+  cwd: string;
+  env: EffectiveCustomEnv;
+  command: { command: string; args: string[] } | null;
+  packageScript: string | null;
+  timeoutMs: number;
+  /** Package manager used for `packageScript`; defaults to npm. */
+  packageManager?: string;
+  signal?: AbortSignal;
+  /** Ambient environment; defaults to `process.env`. */
+  ambientEnv?: NodeJS.ProcessEnv;
+}
+
+export type RunCustomCommandResult =
+  | {
+      ok: true;
+      stdout: string;
+      stderr: string;
+      exitCode: number | null;
+      signal: NodeJS.Signals | null;
+      /** Literal secret values found in the environment, for redaction. */
+      secrets: string[];
+    }
+  | {
+      ok: false;
+      reason: string;
+      interrupted: boolean;
+      /** Literal secret values found in the environment, for redaction. */
+      secrets: string[];
+    };
+
+/**
+ * Runs one custom command through the bounded executor. Shared by custom checks
+ * and custom tools: both resolve `cwd` against the root, build the same
+ * environments and never use a shell for a literal command.
+ */
+export async function runCustomCommand(
+  input: RunCustomCommandInput,
+): Promise<RunCustomCommandResult> {
+  const cwd = path.resolve(input.root, input.cwd);
+  if (!isInsideRoot(input.root, cwd)) {
+    return {
+      ok: false,
+      reason: `working directory "${input.cwd}" escapes the project root`,
+      interrupted: false,
+      secrets: [],
+    };
+  }
+
+  if (input.command === null && input.packageScript === null) {
+    return {
+      ok: false,
+      reason: "the check has neither a command nor a package script",
+      interrupted: false,
+      secrets: [],
+    };
+  }
+
+  const environment = buildEnvironment(input.env, input.ambientEnv ?? process.env);
+  const secrets = sensitiveEnvValues(environment);
+  const invocation = customInvocation(input, input.packageManager);
+  const spec: ProcessSpec = {
+    command: invocation.command,
+    args: invocation.args,
+    cwd,
+    env: environment,
+    // The child sees exactly this environment: inherit is a snapshot of the
+    // ambient one, allowlist is a strict subset of it.
+    envMode: "replace",
+    timeoutMs: input.timeoutMs,
+    maxStdoutBytes: CUSTOM_STDOUT_LIMIT_BYTES,
+    maxStderrBytes: CUSTOM_STDERR_LIMIT_BYTES,
+    ...(input.signal === undefined ? {} : { signal: input.signal }),
+  };
+
+  const result = await runProcess(spec);
+  if (!result.ok) {
+    return {
+      ok: false,
+      reason: `${result.code}: ${result.message}`,
+      interrupted: result.code === "RVT_PROCESS_INTERRUPTED",
+      secrets,
+    };
+  }
+
+  return {
+    ok: true,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    exitCode: result.exitCode,
+    signal: result.signal,
+    secrets,
+  };
 }
 
 /**
@@ -253,13 +340,13 @@ function error(
   reason: string,
 ): { execution: Omit<CheckExecution, "durationMs">; interrupted: boolean } {
   return {
-    execution: { ...base, status: "error", reason: bounded(reason), findings: [] },
+    execution: { ...base, status: "error", reason: boundedReason(reason), findings: [] },
     interrupted: false,
   };
 }
 
 /** Reasons are shown in the report; keep them bounded without splitting a surrogate pair. */
-function bounded(text: string): string {
+export function boundedReason(text: string): string {
   const characters = Array.from(text.trim());
   return characters.length <= MAX_REASON_LENGTH
     ? characters.join("")

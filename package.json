@@ -60,6 +60,7 @@
     "@biomejs/biome": "2.6.11",
     "@types/node": "22.20.8",
     "@types/semver": "7.8.0",
+    "ajv": "^8.20.0",
     "vitest": "5.1.2"
   }
 }

@@ -113,11 +113,15 @@ describe("rvt check", () => {
     expect(result.stderr).toContain("does not exist");
   });
 
-  it("refuses --format sarif instead of falling back to the terminal report", async () => {
+  it("emits one SARIF 2.1.0 document with --format sarif", async () => {
     const result = await run(["check", "--root", basicTs, "--format", "sarif"]);
-    expect(result.exitCode).toBe(2);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("--format sarif is not available yet");
+    expect(result.exitCode).toBe(0);
+    const log = JSON.parse(result.stdout) as {
+      version: string;
+      runs: Array<{ tool: { driver: { name: string } } }>;
+    };
+    expect(log.version).toBe("2.1.0");
+    expect(log.runs[0]?.tool.driver.name).toBe("rvt");
   });
 
   it("writes exactly one valid JSON document and exits 1 for blocking findings", async () => {

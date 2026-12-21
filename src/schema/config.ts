@@ -135,6 +135,29 @@ export type CustomCheckConfig = Static<typeof CustomCheckConfigSchema>;
 /** Bounded list: a project never needs hundreds of custom checks. */
 export const CustomChecksConfigSchema = Type.Array(CustomCheckConfigSchema, { maxItems: 64 });
 
+/** One user-declared external scanner: a command plus how to read its output. */
+export const CustomToolConfigSchema = Type.Object(
+  {
+    id: Type.String({ minLength: 1, pattern: CUSTOM_CHECK_ID_PATTERN }),
+    enabled: Type.Optional(Type.Boolean()),
+    profiles: Type.Optional(Type.Array(ProfileNameSchema, { minItems: 1, uniqueItems: true })),
+    command: CustomCommandSchema,
+    /** Working directory relative to the project root; confined to it. */
+    cwd: Type.Optional(Type.String({ minLength: 1 })),
+    env: Type.Optional(CustomEnvConfigSchema),
+    timeoutMs: Type.Optional(Type.Integer({ minimum: 1, maximum: 3_600_000 })),
+    /** Required: a scanner must declare whether it emits RVT JSON or SARIF 2.1.0. */
+    output: Type.Union([Type.Literal("rvt-json"), Type.Literal("sarif")]),
+    /** Fallback severity for rvt-json findings that omit one. */
+    severity: Type.Optional(SeveritySchema),
+  },
+  { additionalProperties: false },
+);
+export type CustomToolConfig = Static<typeof CustomToolConfigSchema>;
+
+/** Bounded list of user-declared scanners. */
+export const CustomToolsConfigSchema = Type.Array(CustomToolConfigSchema, { maxItems: 32 });
+
 /** `rvt.config.json` v1. Strict at every level: unknown keys are errors, not guesses. */
 export const ConfigFileSchema = Type.Object(
   {
@@ -144,6 +167,7 @@ export const ConfigFileSchema = Type.Object(
     check: Type.Optional(CheckConfigSchema),
     tools: Type.Optional(ToolsConfigSchema),
     customChecks: Type.Optional(CustomChecksConfigSchema),
+    customTools: Type.Optional(CustomToolsConfigSchema),
   },
   { additionalProperties: false },
 );

@@ -25,7 +25,8 @@ export const CUSTOM_FINDING_LIMIT = 1_000;
 export const CustomFindingInputSchema = Type.Object(
   {
     ruleId: Type.String({ minLength: 1, maxLength: 200 }),
-    severity: SeveritySchema,
+    /** Falls back to the check's configured severity when omitted. */
+    severity: Type.Optional(SeveritySchema),
     category: Type.Optional(Type.String({ minLength: 1, maxLength: 100 })),
     title: Type.String({ minLength: 1 }),
     message: Type.String({ minLength: 1 }),
@@ -54,6 +55,12 @@ export interface ParseRvtJsonInput {
   checkId: string;
   /** Literal secret values to redact from every text field. */
   secrets?: Iterable<string>;
+  /** Severity for findings that omit one; defaults to `high`. */
+  defaultSeverity?: Severity;
+  /** Origin recorded on every finding; defaults to `custom`. */
+  sourceType?: "custom" | "tool";
+  /** Source id recorded on every finding; defaults to the check id. */
+  sourceId?: string;
 }
 
 export type ParseRvtJsonResult =
@@ -82,9 +89,7 @@ export function parseRvtJson(input: ParseRvtJsonInput): ParseRvtJsonResult {
   }
 
   const payload = parsed as CustomPayload;
-  const findings = payload.findings.map((entry) =>
-    normalizeFinding(entry, input.checkId, input.secrets),
-  );
+  const findings = payload.findings.map((entry) => normalizeFinding(entry, input));
   return { ok: true, findings };
 }
 
@@ -115,18 +120,17 @@ export function exitCodeFinding(input: {
   };
 }
 
-function normalizeFinding(
-  entry: CustomFindingInput,
-  checkId: string,
-  secrets: Iterable<string> | undefined,
-): Finding {
+function normalizeFinding(entry: CustomFindingInput, input: ParseRvtJsonInput): Finding {
   const clean = (text: string, limit = CUSTOM_TEXT_LIMIT): string =>
-    bounded(redact(text, secrets), limit);
+    bounded(redact(text, input.secrets), limit);
 
   const finding: Finding = {
-    ruleId: `${checkId}:${entry.ruleId}`,
-    source: { type: "custom", id: checkId },
-    severity: entry.severity,
+    ruleId: `${input.checkId}:${entry.ruleId}`,
+    source: {
+      type: input.sourceType ?? "custom",
+      id: input.sourceId ?? input.checkId,
+    },
+    severity: entry.severity ?? input.defaultSeverity ?? "high",
     category: entry.category ?? "custom",
     title: clean(entry.title),
     message: clean(entry.message),

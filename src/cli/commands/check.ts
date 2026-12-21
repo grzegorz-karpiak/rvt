@@ -1,6 +1,10 @@
 import { CONFIG_FILE_NAME, formatConfigIssues, loadConfig } from "../../core/config/load.js";
 import { listAdapters } from "../../core/registry/adapters.js";
 import { type ExecuteCustomChecksResult, executeCustomChecks } from "../../core/registry/custom.js";
+import {
+  type ExecuteCustomToolsResult,
+  executeCustomTools,
+} from "../../core/registry/custom-tools.js";
 import { listRules } from "../../core/registry/registry.js";
 import { assembleReport, type RuleRun } from "../../core/report/assemble.js";
 import type { ProfileName } from "../../core/result/envelope.js";
@@ -8,8 +12,10 @@ import type { Severity } from "../../core/result/types.js";
 import { type ExecuteToolsResult, executeTools } from "../../core/scheduler/execute.js";
 import {
   type CustomSelection,
+  type CustomToolSelection,
   type Selection,
   selectCustomChecks,
+  selectCustomTools,
   selectRules,
   selectTools,
   type ToolSelection,
@@ -18,6 +24,7 @@ import {
 import { detectStack } from "../../core/stack/detect.js";
 import { InvalidIgnorePatternError, unionIgnorePatterns } from "../../core/stack/ignore.js";
 import { renderJson } from "../../reporters/json.js";
+import { renderSarif } from "../../reporters/sarif.js";
 import { renderTerminal } from "../../reporters/terminal.js";
 import { EXIT_INCOMPLETE, EXIT_INTERRUPTED } from "../exit.js";
 import type { OutputFormat } from "../options.js";
@@ -63,13 +70,6 @@ export async function runCheck(
   options: CheckOptions,
   streams: CheckStreams = DEFAULT_STREAMS,
 ): Promise<number> {
-  // Refuse before touching the project: SARIF is not part of stage 1 and a
-  // silent fallback to the terminal report would be a lie to CI.
-  if (options.format === "sarif") {
-    streams.stderr.write("rvt check: --format sarif is not available yet\n");
-    return EXIT_INCOMPLETE;
-  }
-
   // Invalid config never falls back to defaults: a check run that silently
   // ignored the file would report on a policy the user did not choose.
   const loaded = await loadConfig({
@@ -134,6 +134,12 @@ export async function runCheck(
     noCustom: options.noCustom,
   });
 
+  const customToolSelection: CustomToolSelection = selectCustomTools({
+    tools: config.customTools,
+    profile,
+    noCustom: options.noCustom,
+  });
+
   const detection = await detectStack(options.root, { ignore });
   if (!detection.ok) {
     streams.stderr.write(`rvt check: ${detection.message}\n${detection.hint}\n`);
@@ -155,11 +161,17 @@ export async function runCheck(
     }
   }
 
-  // Tools and custom checks run after the built-in rules, with SIGINT wired to
-  // the process tree so an interrupted run is killed and reported, not left running.
+  // Tools, custom checks and custom tools run after the built-in rules, with
+  // SIGINT wired to the process tree so an interrupted run is killed and
+  // reported, not left running.
   let toolResult: ExecuteToolsResult = { runs: [], requiredChecks: [], interrupted: false };
   let customResult: ExecuteCustomChecksResult = { runs: [], interrupted: false };
-  if (toolSelection.tools.length > 0 || customSelection.checks.length > 0) {
+  let customToolResult: ExecuteCustomToolsResult = { runs: [], interrupted: false };
+  if (
+    toolSelection.tools.length > 0 ||
+    customSelection.checks.length > 0 ||
+    customToolSelection.tools.length > 0
+  ) {
     const controller = new AbortController();
     const onSigint = (): void => controller.abort();
     process.once("SIGINT", onSigint);
@@ -181,6 +193,13 @@ export async function runCheck(
           signal: controller.signal,
         });
       }
+      if (customToolSelection.tools.length > 0) {
+        customToolResult = await executeCustomTools({
+          root: stack.root,
+          tools: customToolSelection.tools,
+          signal: controller.signal,
+        });
+      }
     } finally {
       process.removeListener("SIGINT", onSigint);
     }
@@ -195,6 +214,8 @@ export async function runCheck(
     skippedTools: toolSelection.skippedTools,
     customRuns: customResult.runs,
     skippedCustom: customSelection.skippedCustom,
+    customToolRuns: customToolResult.runs,
+    skippedCustomTools: customToolSelection.skippedCustomTools,
     requiredChecks: toolResult.requiredChecks,
     startedAt,
     durationMs: elapsedMs(startMs),
@@ -208,7 +229,9 @@ export async function runCheck(
   const report =
     options.format === "json"
       ? renderJson(envelope)
-      : renderTerminal(envelope, { color: options.color });
+      : options.format === "sarif"
+        ? renderSarif(envelope)
+        : renderTerminal(envelope, { color: options.color });
 
   try {
     await writeReport(
@@ -226,7 +249,7 @@ export async function runCheck(
     streams.stderr.write(`Report written to ${options.output}\n`);
   }
   // An interrupted run wrote its partial report but cannot claim a verdict.
-  return toolResult.interrupted || customResult.interrupted
+  return toolResult.interrupted || customResult.interrupted || customToolResult.interrupted
     ? EXIT_INTERRUPTED
     : envelope.run.exitCode;
 }

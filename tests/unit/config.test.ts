@@ -50,6 +50,7 @@ describe("defaultConfig", () => {
         trivy: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 600_000 },
       },
       customChecks: [],
+      customTools: [],
     });
   });
 
@@ -66,6 +67,7 @@ describe("defaultConfig", () => {
         trivy: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 600_000 },
       },
       customChecks: [],
+      customTools: [],
     });
   });
 });
@@ -104,6 +106,7 @@ describe("mergeConfig", () => {
         trivy: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 600_000 },
       },
       customChecks: [],
+      customTools: [],
     });
   });
 
@@ -139,6 +142,7 @@ describe("loadConfig", () => {
           trivy: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 600_000 },
         },
         customChecks: [],
+        customTools: [],
       },
       source: "project",
       path: file,

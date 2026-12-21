@@ -1,0 +1,15 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": { "driver": { "name": "fake-scanner", "version": "1.2.3" } },
+      "results": [
+        {
+          "ruleId": "SC-003",
+          "level": "note",
+          "message": { "text": "Repository-level note without a location." }
+        }
+      ]
+    }
+  ]
+}

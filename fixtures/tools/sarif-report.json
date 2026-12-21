@@ -1,0 +1,63 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/cs01/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "fake-scanner",
+          "version": "1.2.3",
+          "informationUri": "https://example.test/scanner",
+          "rules": [
+            {
+              "id": "SC-001",
+              "shortDescription": { "text": "Unsafe eval" },
+              "helpUri": "https://example.test/rules/SC-001"
+            },
+            {
+              "id": "SC-002",
+              "shortDescription": { "text": "Unused import" },
+              "defaultConfiguration": { "level": "note" }
+            },
+            { "id": "SC-003", "shortDescription": { "text": "Repository note" } }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "SC-001",
+          "level": "error",
+          "message": { "text": "Avoid eval()." },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "src/index.ts" },
+                "region": { "startLine": 3, "startColumn": 1, "endLine": 3, "endColumn": 12 }
+              }
+            }
+          ],
+          "properties": { "security-severity": "9.8" }
+        },
+        {
+          "ruleId": "SC-002",
+          "level": "warning",
+          "message": { "text": "Unused import 'x'." },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "src/util.ts" },
+                "region": { "startLine": 1 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SC-003",
+          "level": "note",
+          "message": { "text": "Repository-level note." }
+        }
+      ],
+      "invocations": [{ "executionSuccessful": true }]
+    }
+  ]
+}

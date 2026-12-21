@@ -1,6 +1,7 @@
 import type {
   ConfigFile,
   CustomCheckConfig,
+  CustomToolConfig,
   RuleConfig,
   ToolActivation as ToolActivationInput,
 } from "../../schema/config.js";
@@ -31,6 +32,12 @@ export const DEFAULT_CUSTOM_TIMEOUT_MS = 120_000;
 /** Severity of the generic finding an `exit-code` custom check reports on failure. */
 export const DEFAULT_CUSTOM_SEVERITY: Severity = "high";
 
+/** Profiles that include custom tools when the tool does not narrow them. */
+export const DEFAULT_CUSTOM_TOOL_PROFILES: readonly ProfileName[] = ["ci", "release"];
+
+/** Timeout of one custom tool run when the config does not set one (2 minutes). */
+export const DEFAULT_CUSTOM_TOOL_TIMEOUT_MS = 120_000;
+
 /** Activation after the boolean aliases are resolved. */
 export type ToolActivation = "auto" | "required" | "disabled";
 
@@ -59,6 +66,23 @@ export interface EffectiveCustomCheck {
   severity: Severity;
 }
 
+/** One user-declared external scanner with every default resolved. */
+export interface EffectiveCustomTool {
+  /** Raw id from the config, e.g. "scanner". */
+  id: string;
+  /** Report id, e.g. "tool:scanner". */
+  checkId: string;
+  enabled: boolean;
+  profiles: ProfileName[];
+  command: { command: string; args: string[] };
+  /** Root-relative working directory, "." when unset. */
+  cwd: string;
+  env: EffectiveCustomEnv;
+  timeoutMs: number;
+  output: "rvt-json" | "sarif";
+  severity: Severity;
+}
+
 /** Effective settings of one external tool. */
 export interface EffectiveToolConfig {
   /** `enabled` from the file: `true` became `required`, `false` became `disabled`. */
@@ -83,6 +107,8 @@ export interface EffectiveConfig {
   tools: { knip: EffectiveToolConfig; trivy: EffectiveToolConfig };
   /** Config order is preserved; the report sorts by check id. */
   customChecks: EffectiveCustomCheck[];
+  /** Config order is preserved; the report sorts by check id. */
+  customTools: EffectiveCustomTool[];
 }
 
 /** Fresh defaults per call: callers may mutate the result without leaking state. */
@@ -105,6 +131,7 @@ export function defaultConfig(): EffectiveConfig {
       },
     },
     customChecks: [],
+    customTools: [],
   };
 }
 
@@ -135,6 +162,7 @@ export function mergeConfig(file: ConfigFile): EffectiveConfig {
   mergeToolConfig(effective.tools.trivy, file.tools?.trivy);
 
   effective.customChecks = (file.customChecks ?? []).map(toEffectiveCustomCheck);
+  effective.customTools = (file.customTools ?? []).map(toEffectiveCustomTool);
 
   return effective;
 }
@@ -182,6 +210,26 @@ function mergeToolConfig(
   if (file?.timeoutMs !== undefined) {
     target.timeoutMs = file.timeoutMs;
   }
+}
+
+/** One custom tool from the validated file with every default filled in. */
+function toEffectiveCustomTool(tool: CustomToolConfig): EffectiveCustomTool {
+  return {
+    id: tool.id,
+    checkId: `tool:${tool.id}`,
+    enabled: tool.enabled ?? true,
+    profiles: [...(tool.profiles ?? DEFAULT_CUSTOM_TOOL_PROFILES)],
+    command: { command: tool.command.command, args: [...(tool.command.args ?? [])] },
+    cwd: tool.cwd ?? ".",
+    env: {
+      mode: tool.env?.mode ?? "inherit",
+      allow: [...(tool.env?.allow ?? [])],
+      set: { ...(tool.env?.set ?? {}) },
+    },
+    timeoutMs: tool.timeoutMs ?? DEFAULT_CUSTOM_TOOL_TIMEOUT_MS,
+    output: tool.output,
+    severity: tool.severity ?? DEFAULT_CUSTOM_SEVERITY,
+  };
 }
 
 /** The boolean aliases from the file become the explicit activation values. */

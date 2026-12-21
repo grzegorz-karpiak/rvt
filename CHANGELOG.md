@@ -87,6 +87,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   checks and an excluded check is reported as `skipped` with a reason.
 - `docs/custom-checks.md` documenting the trusted-code warning, the output
   contract, environment modes and limits.
+- `customTools` configuration: user-declared external scanners that emit RVT
+  JSON or SARIF 2.1.0, with the same bounded execution and environment model as
+  custom checks; additive to config v1.
+- SARIF 2.1.0 ingestion: strict parsing of the tool driver, rules and results,
+  severity from `security-severity` or `level`, source metadata preserved and
+  the raw payload never copied into evidence.
+- `rvt check --format sarif`: a SARIF 2.1.0 export validated against the
+  official schema, with rule metadata, level mapping, stable `rvt/v1`
+  fingerprints and source properties; only findings with a real location are
+  emitted and the JSON/terminal reports stay unchanged.
+- `--no-custom` now also skips custom tools; `docs/custom-tools.md` and
+  `docs/output-formats.md` document both directions.
 
 ## [0.1.0] - 2026-08-14
 

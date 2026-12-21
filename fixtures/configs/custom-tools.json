@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "check": { "profile": "ci" },
+  "tools": { "knip": { "enabled": "disabled" }, "trivy": { "enabled": "disabled" } },
+  "customTools": [
+    {
+      "id": "scanner",
+      "command": { "command": "node", "args": ["fake-sarif-scanner.mjs", "sarif"] },
+      "output": "sarif"
+    },
+    {
+      "id": "json-scanner",
+      "command": { "command": "node", "args": ["fake-sarif-scanner.mjs", "rvt-json"] },
+      "output": "rvt-json",
+      "severity": "medium"
+    },
+    {
+      "id": "broken",
+      "command": { "command": "node", "args": ["fake-sarif-scanner.mjs", "invalid"] },
+      "output": "sarif"
+    },
+    {
+      "id": "secret",
+      "command": { "command": "node", "args": ["fake-sarif-scanner.mjs", "secret"] },
+      "output": "sarif",
+      "env": { "set": { "RVT_PLANTED_SECRET": "fixture-secret-value" } }
+    }
+  ]
+}

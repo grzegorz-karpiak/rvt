@@ -68,6 +68,8 @@ export interface SelectRulesInput {
   ruleConfig?: Readonly<Record<string, RuleConfig>>;
   /** Custom check ids (`custom:<id>`) that `--rule` may name without being unknown. */
   customCheckIds?: readonly string[];
+  /** Tool check ids (`tool:<id>`) that `--rule` may name without being unknown. */
+  toolCheckIds?: readonly string[];
 }
 
 /** Raised when `--rule` names an id the registry does not know. */
@@ -92,7 +94,8 @@ export function selectRules(input: SelectRulesInput): Selection {
   const only = input.only ?? [];
   const wanted = only.length > 0 ? new Set(only) : undefined;
   const customIds = input.customCheckIds ?? [];
-  const known = [...input.rules.map((rule) => rule.id), ...customIds];
+  const toolIds = input.toolCheckIds ?? [];
+  const known = [...input.rules.map((rule) => rule.id), ...customIds, ...toolIds];
   if (wanted !== undefined) {
     for (const id of wanted) {
       if (!known.includes(id)) {
@@ -138,22 +141,43 @@ export interface SelectToolsInput {
   profile: ProfileName;
   /** Effective per-tool settings after the defaults merge. */
   tools: EffectiveConfig["tools"];
+  /**
+   * Repeatable `--rule` ids. A `tool:<id>` narrows tools to the named ones;
+   * when no tool id is named, tools stay profile-driven (unchanged behaviour).
+   */
+  only?: readonly string[];
+}
+
+/**
+ * The `tool:<id>` ids named by `--rule`, or undefined when the user named none.
+ * Naming a tool narrows the whole tool domain, built-in and custom alike.
+ */
+function namedToolIds(only: readonly string[] | undefined): Set<string> | undefined {
+  const ids = (only ?? []).filter((id) => id.startsWith("tool:"));
+  return ids.length > 0 ? new Set(ids) : undefined;
 }
 
 /**
  * Splits the adapter registry into the tools to run and the tools excluded by
- * the profile, `tools.<id>.profiles` or activation. Like rules, nothing is
- * dropped: every excluded tool carries a deterministic reason for the report,
- * in registry order.
+ * the profile, `--rule`, `tools.<id>.profiles` or activation. Like rules,
+ * nothing is dropped: every excluded tool carries a deterministic reason for
+ * the report, in registry order.
  */
 export function selectTools(input: SelectToolsInput): ToolSelection {
   const tools: AdapterDefinition[] = [];
   const skippedTools: SkippedTool[] = [];
+  const wanted = namedToolIds(input.only);
 
   for (const adapter of input.adapters) {
     const settings = input.tools[adapter.toolId];
     if (!profileIncludes(input.profile, "tool")) {
       skippedTools.push({ adapter, reason: `not included in profile "${input.profile}"` });
+    } else if (wanted !== undefined) {
+      if (wanted.has(adapter.checkId)) {
+        tools.push(adapter);
+      } else {
+        skippedTools.push({ adapter, reason: "not selected by --rule" });
+      }
     } else if (settings.enabled === "disabled") {
       skippedTools.push({ adapter, reason: "disabled by configuration" });
     } else if (!settings.profiles.includes(input.profile)) {
@@ -242,22 +266,31 @@ export interface SelectCustomToolsInput {
   profile: ProfileName;
   /** `--no-custom`: skip every user-defined check and tool. */
   noCustom?: boolean;
+  /** Repeatable `--rule` ids; a `tool:<id>` narrows custom tools, `--no-custom` still wins. */
+  only?: readonly string[];
 }
 
 /**
  * Splits the configured custom tools into the ones to run and the ones excluded
- * by the profile, `--no-custom` or the tool's own `profiles`/`enabled`. Custom
- * tools follow the same profile capabilities as built-in tools.
+ * by the profile, `--no-custom`, `--rule` or the tool's own `profiles`/`enabled`.
+ * Custom tools follow the same profile capabilities as built-in tools.
  */
 export function selectCustomTools(input: SelectCustomToolsInput): CustomToolSelection {
   const tools: EffectiveCustomTool[] = [];
   const skippedCustomTools: SkippedCustomTool[] = [];
+  const wanted = namedToolIds(input.only);
 
   for (const tool of input.tools) {
     if (input.noCustom === true) {
       skippedCustomTools.push({ tool, reason: "disabled by --no-custom" });
     } else if (!profileIncludes(input.profile, "tool")) {
       skippedCustomTools.push({ tool, reason: `not included in profile "${input.profile}"` });
+    } else if (wanted !== undefined) {
+      if (wanted.has(tool.checkId)) {
+        tools.push(tool);
+      } else {
+        skippedCustomTools.push({ tool, reason: "not selected by --rule" });
+      }
     } else if (!tool.enabled) {
       skippedCustomTools.push({ tool, reason: "disabled by config" });
     } else if (!tool.profiles.includes(input.profile)) {

@@ -332,6 +332,41 @@ describe("rvt check with zizmor", () => {
     expect(check(result.report, "tool:zizmor").status).toBe("passed");
   });
 
+  it("selects only the named tool with --rule tool:zizmor", async () => {
+    const root = await project({ config: zizmorConfig() });
+    await fakeZizmor(root);
+    const result = await checkJson(root, ["--profile", "ci", "--rule", "tool:zizmor"], {
+      ZIZMOR_FAKE_MODE: "report",
+    });
+
+    expect(result.exitCode).toBe(1);
+    expect(check(result.report, "tool:zizmor").status).toBe("failed");
+    expect(check(result.report, "builtin:RVT-CI-001")).toMatchObject({
+      status: "skipped",
+      reason: "not selected by --rule",
+    });
+    expect(check(result.report, "tool:actionlint")).toMatchObject({
+      status: "skipped",
+      reason: "not selected by --rule",
+    });
+  });
+
+  it("rejects an unknown tool id with exit 2 and the known ids", async () => {
+    const result = await run([
+      "check",
+      "--root",
+      workflowFixture,
+      "--rule",
+      "tool:nope",
+      "--format",
+      "json",
+    ]);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain('unknown rule "tool:nope"');
+    expect(result.stderr).toContain("tool:zizmor");
+  });
+
   it("runs offline by default and never needs a token", async () => {
     const { result } = await zizmorProject(
       "empty",

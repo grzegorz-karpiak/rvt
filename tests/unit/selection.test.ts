@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import type { EffectiveConfig, EffectiveToolConfig } from "../../src/core/config/defaults.js";
+import type {
+  EffectiveConfig,
+  EffectiveCustomTool,
+  EffectiveToolConfig,
+} from "../../src/core/config/defaults.js";
 import type { AdapterDefinition } from "../../src/core/registry/adapters.js";
 import type { RuleDefinition } from "../../src/core/registry/types.js";
 import { assembleReport } from "../../src/core/report/assemble.js";
 import { PROFILE_NAMES, validateResultEnvelope } from "../../src/core/result/envelope.js";
 import {
   PROFILE_CAPABILITIES,
+  selectCustomTools,
   selectRules,
   selectTools,
   UnknownRuleError,
@@ -117,6 +122,22 @@ describe("selectRules", () => {
     expect(unknown.ruleId).toBe("RVT-NOPE-999");
     expect(unknown.known).toEqual(ids(RULES));
   });
+
+  it("accepts a tool:<id> from toolCheckIds and selects no built-in rule", () => {
+    const selection = selectRules({
+      rules: RULES,
+      profile: "ci",
+      only: ["tool:knip"],
+      toolCheckIds: ["tool:knip"],
+    });
+
+    expect(selection.selected).toEqual([]);
+    expect(selection.skipped.map((entry) => entry.reason)).toEqual([
+      "not selected by --rule",
+      "not selected by --rule",
+      "not selected by --rule",
+    ]);
+  });
 });
 
 function adapter(): AdapterDefinition {
@@ -215,6 +236,115 @@ describe("selectTools", () => {
     const selection = selectTools({ adapters: ADAPTERS, profile: "quick", tools: toolConfig() });
 
     expect(selection.tools.length + selection.skippedTools.length).toBe(ADAPTERS.length);
+  });
+
+  it("narrows tools to a named tool:<id>", () => {
+    const selection = selectTools({
+      adapters: ADAPTERS,
+      profile: "ci",
+      tools: toolConfig(),
+      only: ["tool:knip"],
+    });
+
+    expect(selection.tools.map((entry) => entry.id)).toEqual(["knip"]);
+    expect(selection.skippedTools).toEqual([]);
+  });
+
+  it("skips every tool when --rule names a different tool", () => {
+    const selection = selectTools({
+      adapters: ADAPTERS,
+      profile: "ci",
+      tools: toolConfig(),
+      only: ["tool:trivy"],
+    });
+
+    expect(selection.tools).toEqual([]);
+    expect(selection.skippedTools[0]?.reason).toBe("not selected by --rule");
+  });
+
+  it("keeps tools profile-driven when --rule names no tool id", () => {
+    const selection = selectTools({
+      adapters: ADAPTERS,
+      profile: "ci",
+      tools: toolConfig(),
+      only: ["RVT-PKG-001"],
+    });
+
+    expect(selection.tools.map((entry) => entry.id)).toEqual(["knip"]);
+  });
+
+  it("lets an explicit tool:<id> win over tools.<id>.enabled = disabled", () => {
+    const selection = selectTools({
+      adapters: ADAPTERS,
+      profile: "ci",
+      tools: toolConfig({ enabled: "disabled" }),
+      only: ["tool:knip"],
+    });
+
+    expect(selection.tools.map((entry) => entry.id)).toEqual(["knip"]);
+  });
+
+  it("still applies the profile before --rule", () => {
+    const selection = selectTools({
+      adapters: ADAPTERS,
+      profile: "quick",
+      tools: toolConfig(),
+      only: ["tool:knip"],
+    });
+
+    expect(selection.tools).toEqual([]);
+    expect(selection.skippedTools[0]?.reason).toContain('"quick"');
+  });
+});
+
+function customTool(overrides: Partial<EffectiveCustomTool> = {}): EffectiveCustomTool {
+  return {
+    id: "scanner",
+    checkId: "tool:scanner",
+    enabled: true,
+    profiles: ["ci", "release"],
+    command: { command: "scanner", args: [] },
+    cwd: ".",
+    env: { mode: "inherit", allow: [], set: {} },
+    timeoutMs: 1_000,
+    output: "rvt-json",
+    severity: "medium",
+    ...overrides,
+  };
+}
+
+describe("selectCustomTools", () => {
+  it("narrows custom tools to a named tool:<id>", () => {
+    const selection = selectCustomTools({
+      tools: [customTool(), customTool({ id: "other", checkId: "tool:other" })],
+      profile: "ci",
+      only: ["tool:scanner"],
+    });
+
+    expect(selection.tools.map((entry) => entry.id)).toEqual(["scanner"]);
+    expect(selection.skippedCustomTools[0]?.reason).toBe("not selected by --rule");
+  });
+
+  it("keeps --no-custom as the kill switch over --rule", () => {
+    const selection = selectCustomTools({
+      tools: [customTool()],
+      profile: "ci",
+      noCustom: true,
+      only: ["tool:scanner"],
+    });
+
+    expect(selection.tools).toEqual([]);
+    expect(selection.skippedCustomTools[0]?.reason).toBe("disabled by --no-custom");
+  });
+
+  it("keeps custom tools profile-driven when --rule names no tool id", () => {
+    const selection = selectCustomTools({
+      tools: [customTool()],
+      profile: "ci",
+      only: ["RVT-PKG-001"],
+    });
+
+    expect(selection.tools.map((entry) => entry.id)).toEqual(["scanner"]);
   });
 });
 

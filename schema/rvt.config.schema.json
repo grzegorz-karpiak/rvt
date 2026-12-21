@@ -282,6 +282,64 @@
               "type": "integer"
             }
           }
+        },
+        "zizmor": {
+          "additionalProperties": false,
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "anyOf": [
+                {
+                  "const": "auto",
+                  "type": "string"
+                },
+                {
+                  "const": "required",
+                  "type": "string"
+                },
+                {
+                  "const": "disabled",
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "profiles": {
+              "minItems": 1,
+              "uniqueItems": true,
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "const": "quick",
+                    "type": "string"
+                  },
+                  {
+                    "const": "ci",
+                    "type": "string"
+                  },
+                  {
+                    "const": "release",
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "timeoutMs": {
+              "minimum": 1,
+              "maximum": 3600000,
+              "type": "integer"
+            },
+            "online": {
+              "type": "boolean"
+            }
+          }
         }
       }
     },

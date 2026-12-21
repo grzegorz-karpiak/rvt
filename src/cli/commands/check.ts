@@ -102,6 +102,11 @@ export async function runCheck(
 
   // Resolve the selection before touching the project: an unknown --rule id is
   // a usage error, not a verification result.
+  const adapters = listAdapters();
+  const toolCheckIds = [
+    ...adapters.map((adapter) => adapter.checkId),
+    ...config.customTools.map((tool) => tool.checkId),
+  ];
   let selection: Selection;
   try {
     selection = selectRules({
@@ -110,6 +115,7 @@ export async function runCheck(
       only: options.rules,
       ruleConfig: config.check.rules,
       customCheckIds: config.customChecks.map((check) => check.checkId),
+      toolCheckIds,
     });
   } catch (error) {
     if (error instanceof UnknownRuleError) {
@@ -122,9 +128,10 @@ export async function runCheck(
   }
 
   const toolSelection: ToolSelection = selectTools({
-    adapters: listAdapters(),
+    adapters,
     profile,
     tools: config.tools,
+    only: options.rules,
   });
 
   const customSelection: CustomSelection = selectCustomChecks({
@@ -138,6 +145,7 @@ export async function runCheck(
     tools: config.customTools,
     profile,
     noCustom: options.noCustom,
+    only: options.rules,
   });
 
   const detection = await detectStack(options.root, { ignore });

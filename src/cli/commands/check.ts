@@ -1,12 +1,15 @@
 import { CONFIG_FILE_NAME, formatConfigIssues, loadConfig } from "../../core/config/load.js";
 import { listAdapters } from "../../core/registry/adapters.js";
+import { type ExecuteCustomChecksResult, executeCustomChecks } from "../../core/registry/custom.js";
 import { listRules } from "../../core/registry/registry.js";
 import { assembleReport, type RuleRun } from "../../core/report/assemble.js";
 import type { ProfileName } from "../../core/result/envelope.js";
 import type { Severity } from "../../core/result/types.js";
 import { type ExecuteToolsResult, executeTools } from "../../core/scheduler/execute.js";
 import {
+  type CustomSelection,
   type Selection,
+  selectCustomChecks,
   selectRules,
   selectTools,
   type ToolSelection,
@@ -38,6 +41,8 @@ export interface CheckOptions {
   configPath?: string;
   /** `--no-config`: ignore the project config entirely. */
   noConfig: boolean;
+  /** `--no-custom`: skip every custom check, even one named by `--rule`. */
+  noCustom: boolean;
   /** Injected by the CLI entry so this module never reads package.json. */
   rvtVersion: string;
 }
@@ -92,7 +97,7 @@ export async function runCheck(
     throw error;
   }
 
-  // One effective profile for rules and tools: the CLI wins over the config.
+  // One effective profile for rules, tools and custom checks: the CLI wins over the config.
   const profile = options.profile ?? config.check.profile;
 
   // Resolve the selection before touching the project: an unknown --rule id is
@@ -104,6 +109,7 @@ export async function runCheck(
       profile,
       only: options.rules,
       ruleConfig: config.check.rules,
+      customCheckIds: config.customChecks.map((check) => check.checkId),
     });
   } catch (error) {
     if (error instanceof UnknownRuleError) {
@@ -119,6 +125,13 @@ export async function runCheck(
     adapters: listAdapters(),
     profile,
     tools: config.tools,
+  });
+
+  const customSelection: CustomSelection = selectCustomChecks({
+    checks: config.customChecks,
+    profile,
+    only: options.rules,
+    noCustom: options.noCustom,
   });
 
   const detection = await detectStack(options.root, { ignore });
@@ -142,21 +155,32 @@ export async function runCheck(
     }
   }
 
-  // Tools run after the built-in rules, with SIGINT wired to the process tree
-  // so an interrupted run is killed and reported, not left running.
+  // Tools and custom checks run after the built-in rules, with SIGINT wired to
+  // the process tree so an interrupted run is killed and reported, not left running.
   let toolResult: ExecuteToolsResult = { runs: [], requiredChecks: [], interrupted: false };
-  if (toolSelection.tools.length > 0) {
+  let customResult: ExecuteCustomChecksResult = { runs: [], interrupted: false };
+  if (toolSelection.tools.length > 0 || customSelection.checks.length > 0) {
     const controller = new AbortController();
     const onSigint = (): void => controller.abort();
     process.once("SIGINT", onSigint);
     try {
-      toolResult = await executeTools({
-        root: stack.root,
-        stack,
-        config,
-        adapters: toolSelection.tools,
-        signal: controller.signal,
-      });
+      if (toolSelection.tools.length > 0) {
+        toolResult = await executeTools({
+          root: stack.root,
+          stack,
+          config,
+          adapters: toolSelection.tools,
+          signal: controller.signal,
+        });
+      }
+      if (customSelection.checks.length > 0) {
+        customResult = await executeCustomChecks({
+          root: stack.root,
+          checks: customSelection.checks,
+          packageManager: stack.packageManagers[0]?.name ?? "npm",
+          signal: controller.signal,
+        });
+      }
     } finally {
       process.removeListener("SIGINT", onSigint);
     }
@@ -169,6 +193,8 @@ export async function runCheck(
     runs,
     toolRuns: toolResult.runs,
     skippedTools: toolSelection.skippedTools,
+    customRuns: customResult.runs,
+    skippedCustom: customSelection.skippedCustom,
     requiredChecks: toolResult.requiredChecks,
     startedAt,
     durationMs: elapsedMs(startMs),
@@ -200,7 +226,9 @@ export async function runCheck(
     streams.stderr.write(`Report written to ${options.output}\n`);
   }
   // An interrupted run wrote its partial report but cannot claim a verdict.
-  return toolResult.interrupted ? EXIT_INTERRUPTED : envelope.run.exitCode;
+  return toolResult.interrupted || customResult.interrupted
+    ? EXIT_INTERRUPTED
+    : envelope.run.exitCode;
 }
 
 function elapsedMs(startMs: number): number {

@@ -1,6 +1,7 @@
 import type { RuleConfig } from "../../schema/config.js";
 import { evaluatePolicy } from "../policy/evaluate.js";
 import { listAdapters } from "../registry/adapters.js";
+import type { CustomCheckRun } from "../registry/custom.js";
 import { listRules } from "../registry/registry.js";
 import type { RuleDefinition, RuleOutcome } from "../registry/types.js";
 import {
@@ -13,7 +14,7 @@ import {
 import { sortChecks, sortFindings } from "../result/sort.js";
 import type { CheckExecution, Finding, Severity } from "../result/types.js";
 import type { ToolRun } from "../scheduler/execute.js";
-import type { SkippedRule, SkippedTool } from "../scheduler/select.js";
+import type { SkippedCustomCheck, SkippedRule, SkippedTool } from "../scheduler/select.js";
 import type { StackModel } from "../stack/model.js";
 
 export interface RuleRun {
@@ -42,6 +43,10 @@ export interface AssembleInput {
   toolRuns?: readonly ToolRun[];
   /** Tools excluded by the profile or config; rendered as skipped executions. */
   skippedTools?: readonly SkippedTool[];
+  /** Custom checks that ran (or failed to run), assembled after the tools. */
+  customRuns?: readonly CustomCheckRun[];
+  /** Custom checks excluded by the profile, `--no-custom` or config. */
+  skippedCustom?: readonly SkippedCustomCheck[];
   /** Check ids that must succeed; a required tool that did not answer makes the run incomplete. */
   requiredChecks?: readonly string[];
   /** ISO 8601, supplied by the caller so assembly stays deterministic. */
@@ -70,6 +75,8 @@ export function assembleReport(input: AssembleInput): ResultEnvelope {
     ...(input.skipped ?? []).map(toSkippedExecution),
     ...(input.toolRuns ?? []).map(toToolExecution),
     ...(input.skippedTools ?? []).map(toSkippedToolExecution),
+    ...(input.customRuns ?? []).map(toCustomExecution),
+    ...(input.skippedCustom ?? []).map(toSkippedCustomExecution),
   ];
   const checks = sortChecks(executions, order);
   const findings = sortFindings(checks.flatMap((check) => check.findings));
@@ -119,6 +126,23 @@ function toSkippedExecution({ rule, reason }: SkippedRule): CheckExecution {
 /** Tool findings get the same stable order as rule findings. */
 function toToolExecution({ execution }: ToolRun): CheckExecution {
   return { ...execution, findings: sortFindings(execution.findings) };
+}
+
+/** Custom findings get the same stable order as rule findings. */
+function toCustomExecution({ execution }: CustomCheckRun): CheckExecution {
+  return { ...execution, findings: sortFindings(execution.findings) };
+}
+
+function toSkippedCustomExecution({ check, reason }: SkippedCustomCheck): CheckExecution {
+  return {
+    checkId: check.checkId,
+    kind: "custom",
+    status: "skipped",
+    scope: { type: "repository" },
+    reason,
+    findings: [],
+    durationMs: 0,
+  };
 }
 
 function toSkippedToolExecution({ adapter, reason }: SkippedTool): CheckExecution {

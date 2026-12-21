@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "check": { "profile": "ci" },
+  "tools": { "knip": { "enabled": "disabled" }, "trivy": { "enabled": "disabled" } },
+  "customChecks": [
+    {
+      "id": "pass",
+      "command": { "command": "node", "args": ["fake-custom.mjs", "pass"] }
+    },
+    {
+      "id": "fail",
+      "command": { "command": "node", "args": ["fake-custom.mjs", "fail"] },
+      "severity": "high"
+    },
+    {
+      "id": "json",
+      "command": { "command": "node", "args": ["fake-custom.mjs", "json"] },
+      "output": "rvt-json"
+    },
+    {
+      "id": "timeout",
+      "command": { "command": "node", "args": ["fake-custom.mjs", "timeout"] },
+      "timeoutMs": 200
+    },
+    {
+      "id": "env-echo",
+      "command": { "command": "node", "args": ["fake-custom.mjs", "env-echo"] },
+      "env": { "set": { "RVT_PLANTED_SECRET": "fixture-secret-value" } }
+    }
+  ]
+}

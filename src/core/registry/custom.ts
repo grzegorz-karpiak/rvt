@@ -43,7 +43,7 @@ export type CustomCheckDefinition = EffectiveCustomCheck;
 
 /** One custom check outcome, ready for report assembly. */
 export interface CustomCheckRun {
-  execution: Omit<CheckExecution, "durationMs">;
+  execution: CheckExecution;
   interrupted: boolean;
 }
 
@@ -137,16 +137,16 @@ async function executeCheck(
 
   const ambient = input.env ?? process.env;
   const environment = buildEnvironment(check.env, ambient);
-  const secrets = sensitiveEnvValues(
-    environment.replace ? environment.values : { ...ambient, ...environment.values },
-  );
+  const secrets = sensitiveEnvValues(environment);
   const invocation = customInvocation(check, input.packageManager);
   const spec: ProcessSpec = {
     command: invocation.command,
     args: invocation.args,
     cwd,
-    env: environment.values,
-    envMode: environment.replace ? "replace" : "inherit",
+    env: environment,
+    // The child sees exactly this environment: inherit is a snapshot of the
+    // ambient one, allowlist is a strict subset of it.
+    envMode: "replace",
     timeoutMs: check.timeoutMs,
     maxStdoutBytes: CUSTOM_STDOUT_LIMIT_BYTES,
     maxStderrBytes: CUSTOM_STDERR_LIMIT_BYTES,
@@ -183,10 +183,7 @@ async function executeCheck(
 
   const parsed = parseRvtJson({ stdout: result.stdout, checkId: check.checkId, secrets });
   if (!parsed.ok) {
-    const exit =
-      result.exitCode === null
-        ? ""
-        : ` (command exited with code ${result.exitCode})`;
+    const exit = result.exitCode === null ? "" : ` (command exited with code ${result.exitCode})`;
     return error(base, `${parsed.code}: ${parsed.message}${exit}`);
   }
 
@@ -223,39 +220,32 @@ async function executeCheck(
   return { execution: { ...base, status: "passed", findings: [] }, interrupted: false };
 }
 
-interface BuiltEnvironment {
-  values: NodeJS.ProcessEnv;
-  /** True when the child must see exactly `values` (`allowlist` mode). */
-  replace: boolean;
-}
-
 /**
- * Builds the child environment. `inherit` forwards the current environment and
- * only adds overrides; `allowlist` passes a minimal platform set plus the
- * allowed names and overrides, and nothing else.
+ * Builds the child environment. `inherit` forwards the current environment plus
+ * overrides; `allowlist` passes a minimal platform set plus the allowed names
+ * and overrides, and nothing else.
  */
-function buildEnvironment(config: EffectiveCustomEnv, ambient: NodeJS.ProcessEnv): BuiltEnvironment {
+function buildEnvironment(
+  config: EffectiveCustomEnv,
+  ambient: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
   if (config.mode === "inherit") {
-    return { values: { ...config.set }, replace: false };
+    return { ...ambient, ...config.set };
   }
 
-  const wanted = new Set(
-    [...MINIMAL_ENV_NAMES, ...config.allow].map((name) => name.toUpperCase()),
-  );
+  const wanted = new Set([...MINIMAL_ENV_NAMES, ...config.allow].map((name) => name.toUpperCase()));
   const values: NodeJS.ProcessEnv = {};
   for (const [name, value] of Object.entries(ambient)) {
     if (value !== undefined && wanted.has(name.toUpperCase())) {
       values[name] = value;
     }
   }
-  return { values: { ...values, ...config.set }, replace: true };
+  return { ...values, ...config.set };
 }
 
 /** Redacted, single-line, bounded tail of stderr for a failure message. */
 function stderrExcerpt(stderr: string, secrets: Iterable<string>): string {
-  return redactExcerpt(stderr, STDERR_EXCERPT_LENGTH, { secrets }).text
-    .replace(/\s+/g, " ")
-    .trim();
+  return redactExcerpt(stderr, STDERR_EXCERPT_LENGTH, { secrets }).text.replace(/\s+/g, " ").trim();
 }
 
 function error(
@@ -280,7 +270,8 @@ function bounded(text: string): string {
 function isInsideRoot(root: string, candidate: string): boolean {
   const relative = path.relative(root, candidate);
   return (
-    relative === "" || (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(`..${path.sep}`))
+    relative === "" ||
+    (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(`..${path.sep}`))
   );
 }
 

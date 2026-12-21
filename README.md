@@ -55,9 +55,10 @@ Global options are accepted before or after the command (`rvt --root x check` an
 | `--color <mode>` | `auto`, `always`, `never` | `auto` | color mode; JSON output is never colored |
 | `--fail-on <severity>` | `info`, `low`, `medium`, `high`, `critical` | `high` | lowest severity that blocks the run |
 | `--profile <name>` | `quick`, `ci`, `release` | `quick` | check profile (see [profiles](./docs/profiles.md)) |
-| `--rule <id>` | rule id, repeatable | all profile rules | run only the given rules; the others are reported as `skipped` |
+| `--rule <id>` | rule id, repeatable | all profile rules | run only the given rules (built-in or `custom:<id>`); the others are reported as `skipped` |
+| `--no-custom` | flag | off | skip every custom check, even one named by `--rule` |
 
-`--profile` and `--rule` only affect `rvt check`.
+`--profile`, `--rule` and `--no-custom` only affect `rvt check`.
 
 ### Exit codes
 
@@ -134,6 +135,18 @@ node bin/rvt.js check --profile ci
 
 Tools are configured under `tools.knip` and `tools.trivy` in `rvt.config.json` (activation `auto`, `required` or `disabled`, executable path, profiles and timeout); the `quick` profile never runs external tools. A missing tool or database is reported as `unavailable`, never as a pass, and a `required` tool that cannot run makes the run `incomplete` (exit `2`). See [Knip integration](./docs/tools/knip.md), [Trivy integration](./docs/tools/trivy.md) and [process execution](./docs/process-execution.md).
 
+## Custom checks
+
+Projects can declare their own checks under `customChecks` in `rvt.config.json`. Each entry runs a local command (no shell) or a package script with a timeout, a bounded output and a confined working directory, and appears in the report as `custom:<id>`:
+
+```bash
+node bin/rvt.js check --profile ci
+node bin/rvt.js check --profile ci --rule custom:timeout
+node bin/rvt.js check --profile ci --no-custom
+```
+
+`output: "rvt-json"` reads a strict `{ "findings": [...] }` document from stdout; the default `exit-code` mode turns a non-zero exit into one finding. The `quick` profile never runs custom checks, a timeout or invalid payload is an `error` (never a pass), and stdout/stderr are redacted before they reach the report. Custom checks are trusted local code: RVT bounds them but does not sandbox them. See [custom checks](./docs/custom-checks.md).
+
 ## Documentation
 
 - [`docs/config.md`](./docs/config.md) - configuration schema, precedence, commands and the inventory
@@ -141,6 +154,7 @@ Tools are configured under `tools.knip` and `tools.trivy` in `rvt.config.json` (
 - [`docs/profiles.md`](./docs/profiles.md) - profiles, rule selection, check statuses and exit codes
 - [`docs/environment-checks.md`](./docs/environment-checks.md) - the environment contract, what is never read and the ENV rules' limits
 - [`docs/docker-checks.md`](./docs/docker-checks.md) - the Docker/Compose cross-layer rules, shared parsing and limits
+- [`docs/custom-checks.md`](./docs/custom-checks.md) - custom checks: configuration, output contract, environment modes and limits
 - [`docs/tools/knip.md`](./docs/tools/knip.md) - Knip integration: versions, configuration, mapping and limits
 - [`docs/tools/trivy.md`](./docs/tools/trivy.md) - Trivy integration: scanners, database lifecycle, mapping and limits
 - [`docs/process-execution.md`](./docs/process-execution.md) - the process boundary, failure codes and redaction

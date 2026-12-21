@@ -25,6 +25,8 @@ export interface GlobalOptions {
   configPath?: string;
   /** `--no-config`: ignore the project config entirely. */
   noConfig: boolean;
+  /** `--no-custom`: skip every custom check. */
+  noCustom: boolean;
 }
 
 export interface StackOptions {
@@ -144,6 +146,13 @@ class NoConfigOption extends Option {
   }
 }
 
+/** Same trick for `--no-custom`: keep the negated flag under its own attribute. */
+class NoCustomOption extends Option {
+  override attributeName(): string {
+    return "noCustom";
+  }
+}
+
 /**
  * Registers `--config <path>` and `--no-config`. Their mutual exclusion is a
  * loader check with a proper exit code, not a parser crash.
@@ -166,7 +175,7 @@ export function addConfigOptions(command: Command): Command {
 export function addGlobalOptions(command: Command): Command {
   return addIgnoreOption(
     addConfigOptions(addRuleOption(addProfileOption(addFailOnOption(addReportOptions(command))))),
-  );
+  ).addOption(new NoCustomOption("--no-custom", "skip every custom check"));
 }
 
 /** Registers what `rvt stack` accepts: the shared report options plus `--ignore` and config. */
@@ -224,6 +233,7 @@ export function resolveGlobalOptions(command: Command): GlobalOptions {
     rules: resolveOption<string[]>(command, "rule"),
     ignore: resolveOption<string[]>(command, "ignore"),
     noConfig: explicitOption<boolean>(command, "noConfig") === false,
+    noCustom: explicitOption<boolean>(command, "noCustom") === false,
     ...(configPath === undefined ? {} : { configPath }),
     ...(output === undefined ? {} : { output }),
     ...(failOn === undefined ? {} : { failOn }),

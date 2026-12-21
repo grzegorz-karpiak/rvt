@@ -1,5 +1,5 @@
 import type { RuleConfig } from "../../schema/config.js";
-import type { EffectiveConfig } from "../config/defaults.js";
+import type { EffectiveConfig, EffectiveCustomCheck } from "../config/defaults.js";
 import type { AdapterDefinition } from "../registry/adapters.js";
 import type { RuleDefinition } from "../registry/types.js";
 import type { ProfileName } from "../result/envelope.js";
@@ -23,9 +23,8 @@ export const PROFILE_CAPABILITIES: Record<ProfileName, ProfileCapabilities> = {
 };
 
 /**
- * Every registry rule is a built-in today. When tool and custom checks arrive
- * (stages 5 and 9), `RuleDefinition` gains an origin and this constant becomes
- * a lookup on the rule.
+ * Rules in the registry are built-ins; tools and custom checks are selected by
+ * their own functions below with the same profile capabilities.
  */
 const REGISTRY_ORIGIN: Origin = "builtin";
 
@@ -63,6 +62,8 @@ export interface SelectRulesInput {
    * "disabled by config", unless `only` names it: an explicit `--rule` wins.
    */
   ruleConfig?: Readonly<Record<string, RuleConfig>>;
+  /** Custom check ids (`custom:<id>`) that `--rule` may name without being unknown. */
+  customCheckIds?: readonly string[];
 }
 
 /** Raised when `--rule` names an id the registry does not know. */
@@ -86,13 +87,12 @@ export class UnknownRuleError extends Error {
 export function selectRules(input: SelectRulesInput): Selection {
   const only = input.only ?? [];
   const wanted = only.length > 0 ? new Set(only) : undefined;
+  const customIds = input.customCheckIds ?? [];
+  const known = [...input.rules.map((rule) => rule.id), ...customIds];
   if (wanted !== undefined) {
     for (const id of wanted) {
-      if (!input.rules.some((rule) => rule.id === id)) {
-        throw new UnknownRuleError(
-          id,
-          input.rules.map((rule) => rule.id),
-        );
+      if (!known.includes(id)) {
+        throw new UnknownRuleError(id, known);
       }
     }
   }
@@ -163,4 +163,61 @@ export function selectTools(input: SelectToolsInput): ToolSelection {
   }
 
   return { tools, skippedTools };
+}
+
+/** A custom check excluded from the run; the report shows it as `skipped` with a reason. */
+export interface SkippedCustomCheck {
+  check: EffectiveCustomCheck;
+  reason: string;
+}
+
+export interface CustomSelection {
+  checks: EffectiveCustomCheck[];
+  skippedCustom: SkippedCustomCheck[];
+}
+
+export interface SelectCustomChecksInput {
+  checks: readonly EffectiveCustomCheck[];
+  profile: ProfileName;
+  /** Repeatable `--rule` ids (built-in and `custom:<id>`); empty means no filter. */
+  only?: readonly string[];
+  /** `--no-custom`: skip every custom check, even one named by `--rule`. */
+  noCustom?: boolean;
+}
+
+/**
+ * Splits the configured custom checks into the ones to run and the ones
+ * excluded, each with a deterministic reason. `quick` never runs them, and
+ * `--no-custom` wins over `--rule` because it is an explicit kill switch.
+ */
+export function selectCustomChecks(input: SelectCustomChecksInput): CustomSelection {
+  const only = input.only ?? [];
+  const wanted = only.length > 0 ? new Set(only) : undefined;
+  const checks: EffectiveCustomCheck[] = [];
+  const skippedCustom: SkippedCustomCheck[] = [];
+
+  for (const check of input.checks) {
+    if (input.noCustom === true) {
+      skippedCustom.push({ check, reason: "disabled by --no-custom" });
+    } else if (!profileIncludes(input.profile, "custom")) {
+      skippedCustom.push({ check, reason: `not included in profile "${input.profile}"` });
+    } else if (wanted !== undefined) {
+      if (wanted.has(check.checkId)) {
+        checks.push(check);
+      } else {
+        skippedCustom.push({ check, reason: "not selected by --rule" });
+      }
+    } else if (!check.enabled) {
+      skippedCustom.push({ check, reason: "disabled by config" });
+    } else if (!check.profiles.includes(input.profile)) {
+      skippedCustom.push({
+        check,
+        reason: `not included in profile "${input.profile}" by customChecks[].profiles`,
+      });
+    } else {
+      checks.push(check);
+    }
+  }
+
+  return { checks, skippedCustom };
 }

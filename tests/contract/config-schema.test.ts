@@ -116,15 +116,15 @@ describe("config schema v1", () => {
       ["a fractional tool timeout", { version: 1, tools: { knip: { timeoutMs: 1.5 } } }],
       ["an empty tool path", { version: 1, tools: { knip: { path: "" } } }],
       ["a non-array customChecks", { version: 1, customChecks: {} }],
-      ["a custom check without an id", { version: 1, customChecks: [{ command: { command: "x" } }] }],
+      [
+        "a custom check without an id",
+        { version: 1, customChecks: [{ command: { command: "x" } }] },
+      ],
       [
         "an uppercase custom check id",
         { version: 1, customChecks: [{ id: "Lint", command: { command: "x" } }] },
       ],
-      [
-        "an unknown custom check key",
-        { version: 1, customChecks: [{ id: "lint", shell: true }] },
-      ],
+      ["an unknown custom check key", { version: 1, customChecks: [{ id: "lint", shell: true }] }],
       [
         "an empty custom command",
         { version: 1, customChecks: [{ id: "lint", command: { command: "" } }] },
@@ -141,14 +141,8 @@ describe("config schema v1", () => {
         "an invalid env name in allow",
         { version: 1, customChecks: [{ id: "lint", env: { allow: ["BAD-NAME"] } }] },
       ],
-      [
-        "an unknown custom output",
-        { version: 1, customChecks: [{ id: "lint", output: "junit" }] },
-      ],
-      [
-        "a zero custom timeout",
-        { version: 1, customChecks: [{ id: "lint", timeoutMs: 0 }] },
-      ],
+      ["an unknown custom output", { version: 1, customChecks: [{ id: "lint", output: "junit" }] }],
+      ["a zero custom timeout", { version: 1, customChecks: [{ id: "lint", timeoutMs: 0 }] }],
       [
         "a custom timeout above the guard",
         { version: 1, customChecks: [{ id: "lint", timeoutMs: 3_600_001 }] },

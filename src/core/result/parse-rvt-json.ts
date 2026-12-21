@@ -57,8 +57,7 @@ export interface ParseRvtJsonInput {
 }
 
 export type ParseRvtJsonResult =
-  | { ok: true; findings: Finding[] }
-  | { ok: false; code: "RVT_PARSE_ERROR"; message: string };
+  { ok: true; findings: Finding[] } | { ok: false; code: "RVT_PARSE_ERROR"; message: string };
 
 /**
  * Validates a custom check's `rvt-json` stdout and normalizes it into contract
@@ -151,8 +150,7 @@ function normalizeEvidence(
 ): Record<string, string | number | boolean | null> {
   const normalized: Record<string, string | number | boolean | null> = {};
   for (const [key, value] of Object.entries(evidence ?? {})) {
-    normalized[key] =
-      typeof value === "string" ? clean(value, CUSTOM_EVIDENCE_LIMIT) : value;
+    normalized[key] = typeof value === "string" ? clean(value, CUSTOM_EVIDENCE_LIMIT) : value;
   }
   return normalized;
 }

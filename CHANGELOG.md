@@ -76,6 +76,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   update hint, never a pass.
 - A real-Trivy smoke test in one pinned CI cell with a downloaded database,
   and `docs/tools/trivy.md`.
+- `customChecks` configuration: user-declared checks that run a local command
+  (no shell) or a package script with a timeout, bounded output, a confined
+  working directory and `inherit`/`allowlist` environment modes; additive to
+  config v1.
+- Custom check output modes: `exit-code` (one finding on a non-zero exit) and
+  `rvt-json` (strict `{ "findings": [...] }` payload, normalized with
+  `custom:<id>:<ruleId>` ids and RVT-filled sources).
+- `--no-custom` and `--rule custom:<id>` selection; `quick` never runs custom
+  checks and an excluded check is reported as `skipped` with a reason.
+- `docs/custom-checks.md` documenting the trusted-code warning, the output
+  contract, environment modes and limits.
 
 ## [0.1.0] - 2026-08-14
 

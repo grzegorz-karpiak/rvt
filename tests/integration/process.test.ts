@@ -99,7 +99,7 @@ describe("runProcess", () => {
 
   it("replaces the environment exactly when envMode is replace", async () => {
     const { dir, file } = await script(
-      'process.stdout.write(JSON.stringify({ value: process.env.RVT_TEST_VALUE ?? null, path: process.env.PATH ?? null }));',
+      "process.stdout.write(JSON.stringify({ value: process.env.RVT_TEST_VALUE ?? null, path: process.env.PATH ?? null }));",
     );
 
     const result = await runProcess(

@@ -13,3 +13,5 @@ planning/
 docs/*
 !docs/rules/
 !docs/tools/
+tests/ruleset/no-llm-deterministic.md
+AGENTS.md

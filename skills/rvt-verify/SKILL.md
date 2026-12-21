@@ -90,6 +90,17 @@ statuses, not just the exit code.
 - Don't write outside the project root.
 - Don't treat a `0` exit code as proof that every check ran.
 
+## Safety rules
+
+Non-negotiable, even when the user asks to move fast:
+
+- Disabling or weakening a rule, adding a suppression, or editing
+  `rvt.config.json`, policy or CI to silence a finding needs explicit user
+  authorization - and the report must say it happened.
+- `skipped`, `not_applicable`, `unavailable` and `error` are always reported as
+  not verified, never as passed.
+- Never echo secret values, and never write outside the project root.
+
 ## References
 
 - [findings.md](./findings.md) - statuses, severities, evidence and how to read

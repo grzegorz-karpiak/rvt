@@ -1,0 +1,13 @@
+{
+  "name": "github-workflows-fixture",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "biome check ."
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

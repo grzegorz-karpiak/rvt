@@ -122,10 +122,12 @@ node bin/rvt.js rules list --format json
 - [`RVT-DOCKER-002`](./docs/rules/RVT-DOCKER-002.md) - the final Dockerfile stage runs an artifact it never copies or generates. Severity `high` by default.
 - [`RVT-DOCKER-003`](./docs/rules/RVT-DOCKER-003.md) - Compose references a missing build context, Dockerfile, `depends_on` service or `env_file`. Severity `high` by default; referenced files are never opened.
 - [`RVT-DOCKER-004`](./docs/rules/RVT-DOCKER-004.md) - a healthcheck binary the final stage neither installs nor copies. Severity `high` by default; unknown base images never fire.
+- [`RVT-CI-001`](./docs/rules/RVT-CI-001.md) - a workflow step runs a package-manager script the nearest `package.json` does not define. Severity `high` by default.
+- [`RVT-CI-002`](./docs/rules/RVT-CI-002.md) - a workflow Node version (`actions/setup-node` or matrix) that does not satisfy `engines.node`. Severity `medium` by default; `lts/*` and `${{ }}` are notes, not findings.
 
 ## Tools
 
-`rvt check` can run external tools alongside the built-in rules. Knip and Trivy are integrated:
+`rvt check` can run external tools alongside the built-in rules. Knip, Trivy and actionlint are integrated:
 
 ```bash
 node bin/rvt.js tools list        # readiness: path, version, supported range
@@ -133,7 +135,7 @@ node bin/rvt.js tools check       # exit 2 only when a required tool is unready
 node bin/rvt.js check --profile ci
 ```
 
-Tools are configured under `tools.knip` and `tools.trivy` in `rvt.config.json` (activation `auto`, `required` or `disabled`, executable path, profiles and timeout); the `quick` profile never runs external tools. A missing tool or database is reported as `unavailable`, never as a pass, and a `required` tool that cannot run makes the run `incomplete` (exit `2`). See [Knip integration](./docs/tools/knip.md), [Trivy integration](./docs/tools/trivy.md) and [process execution](./docs/process-execution.md).
+Tools are configured under `tools.knip`, `tools.trivy` and `tools.actionlint` in `rvt.config.json` (activation `auto`, `required` or `disabled`, executable path, profiles and timeout); the `quick` profile never runs external tools. A missing tool or database is reported as `unavailable`, never as a pass, and a `required` tool that cannot run makes the run `incomplete` (exit `2`). See [Knip integration](./docs/tools/knip.md), [Trivy integration](./docs/tools/trivy.md), [actionlint integration](./docs/tools/actionlint.md) and [process execution](./docs/process-execution.md).
 
 ## Custom checks
 
@@ -165,11 +167,13 @@ Custom tools appear as `tool:<id>`, run in the `ci`/`release` profiles only, and
 - [`docs/profiles.md`](./docs/profiles.md) - profiles, rule selection, check statuses and exit codes
 - [`docs/environment-checks.md`](./docs/environment-checks.md) - the environment contract, what is never read and the ENV rules' limits
 - [`docs/docker-checks.md`](./docs/docker-checks.md) - the Docker/Compose cross-layer rules, shared parsing and limits
+- [`docs/ci-checks.md`](./docs/ci-checks.md) - the GitHub Actions CI rules, workflow parsing and limits
 - [`docs/custom-checks.md`](./docs/custom-checks.md) - custom checks: configuration, output contract, environment modes and limits
 - [`docs/custom-tools.md`](./docs/custom-tools.md) - custom tools: SARIF and RVT JSON ingestion, source metadata and statuses
 - [`docs/output-formats.md`](./docs/output-formats.md) - terminal, JSON envelope and SARIF export, and determinism
 - [`docs/tools/knip.md`](./docs/tools/knip.md) - Knip integration: versions, configuration, mapping and limits
 - [`docs/tools/trivy.md`](./docs/tools/trivy.md) - Trivy integration: scanners, database lifecycle, mapping and limits
+- [`docs/tools/actionlint.md`](./docs/tools/actionlint.md) - actionlint integration: versions, configuration, JSONL mapping and limits
 - [`docs/process-execution.md`](./docs/process-execution.md) - the process boundary, failure codes and redaction
 - [`planning/implementation-plan.md`](./planning/implementation-plan.md) - recommendation, decisions and document index
 - [`planning/implementation-stages.md`](./planning/implementation-stages.md) - authoritative short vertical stages

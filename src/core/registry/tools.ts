@@ -5,6 +5,7 @@ import semver from "semver";
 import { runProcess } from "../../process/exec.js";
 import { redactExcerpt } from "../../process/redact.js";
 import {
+  DEFAULT_ACTIONLINT_PROFILES,
   DEFAULT_KNIP_PROFILES,
   DEFAULT_TOOL_TIMEOUT_MS,
   DEFAULT_TRIVY_PROFILES,
@@ -25,7 +26,7 @@ const VERSION_OUTPUT_LIMIT_BYTES = 64 * 1024;
 const VERSION_EXCERPT_LENGTH = 200;
 
 /** Ids of the external tools RVT integrates. */
-export type ToolId = "knip" | "trivy";
+export type ToolId = "knip" | "trivy" | "actionlint";
 
 /** Database/check-bundle metadata a tool exposes in its version output. */
 export interface ToolDatabaseInfo {
@@ -81,8 +82,21 @@ export const TRIVY_TOOL: ToolDefinition = {
   parseDatabaseInfo: parseTrivyVersionMetadata,
 };
 
+/** actionlint: GitHub Actions workflow linting (Stage 11). */
+export const ACTIONLINT_TOOL: ToolDefinition = {
+  id: "actionlint",
+  displayName: "actionlint",
+  executableNames: ["actionlint"],
+  versionArgs: ["--version"],
+  // Pinned from the first recorded real run; actionlint releases are 1.x.
+  supportedRange: ">=1 <2",
+  defaultTimeoutMs: DEFAULT_TOOL_TIMEOUT_MS,
+  defaultProfiles: DEFAULT_ACTIONLINT_PROFILES,
+  documentationPath: "docs/tools/actionlint.md",
+};
+
 /** Every tool RVT knows about, in report order. */
-export const BUILTIN_TOOLS: readonly ToolDefinition[] = [KNIP_TOOL, TRIVY_TOOL];
+export const BUILTIN_TOOLS: readonly ToolDefinition[] = [KNIP_TOOL, TRIVY_TOOL, ACTIONLINT_TOOL];
 
 /** Discovery outcome; `skipped` exists only when the activation is `disabled`. */
 export type ToolStatus = "available" | "unavailable" | "unsupported" | "skipped";
@@ -151,6 +165,7 @@ export async function inspectTools(options: InspectToolsOptions): Promise<ToolRe
   const settings: Record<ToolDefinition["id"], EffectiveToolConfig> = {
     knip: options.config.tools.knip,
     trivy: options.config.tools.trivy,
+    actionlint: options.config.tools.actionlint,
   };
 
   const reports: ToolReport[] = [];

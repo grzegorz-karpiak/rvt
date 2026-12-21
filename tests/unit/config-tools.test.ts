@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  DEFAULT_ACTIONLINT_PROFILES,
   DEFAULT_KNIP_PROFILES,
   DEFAULT_TOOL_TIMEOUT_MS,
   DEFAULT_TRIVY_PROFILES,
@@ -56,9 +57,22 @@ const trivyDefaults = {
   timeoutMs: 600_000,
 } as const;
 
+const actionlintDefaults = {
+  enabled: "auto",
+  path: null,
+  profiles: ["ci", "release"],
+  timeoutMs: 300_000,
+} as const;
+
+const allToolDefaults = {
+  knip: knipDefaults,
+  trivy: trivyDefaults,
+  actionlint: actionlintDefaults,
+} as const;
+
 describe("tools defaults", () => {
   it("defaults Knip to auto, PATH lookup, ci/release and five minutes", () => {
-    expect(defaultConfig().tools).toEqual({ knip: knipDefaults, trivy: trivyDefaults });
+    expect(defaultConfig().tools).toEqual(allToolDefaults);
   });
 
   it("returns fresh tool objects so callers cannot leak state", () => {
@@ -66,13 +80,15 @@ describe("tools defaults", () => {
     first.tools.knip.profiles.push("quick");
     first.tools.knip.path = "bin/knip";
     first.tools.trivy.timeoutMs = 1;
+    first.tools.actionlint.profiles.push("quick");
 
-    expect(defaultConfig().tools).toEqual({ knip: knipDefaults, trivy: trivyDefaults });
+    expect(defaultConfig().tools).toEqual(allToolDefaults);
   });
 
   it("exposes the shared constants", () => {
     expect(DEFAULT_KNIP_PROFILES).toEqual(["ci", "release"]);
     expect(DEFAULT_TRIVY_PROFILES).toEqual(["ci", "release"]);
+    expect(DEFAULT_ACTIONLINT_PROFILES).toEqual(["ci", "release"]);
     expect(DEFAULT_TOOL_TIMEOUT_MS).toBe(300_000);
     expect(DEFAULT_TRIVY_TIMEOUT_MS).toBe(600_000);
   });
@@ -130,20 +146,44 @@ describe("mergeConfig tools", () => {
     });
   });
 
+  it("overlays every actionlint field", () => {
+    expect(
+      mergeConfig({
+        version: 1,
+        tools: {
+          actionlint: {
+            enabled: "required",
+            path: "bin/actionlint",
+            profiles: ["quick"],
+            timeoutMs: 3_000,
+          },
+        },
+      }).tools.actionlint,
+    ).toEqual({
+      enabled: "required",
+      path: "bin/actionlint",
+      profiles: ["quick"],
+      timeoutMs: 3_000,
+    });
+  });
+
   it("copies profiles instead of sharing the file array", () => {
     const file = {
       version: 1 as const,
       tools: {
         knip: { profiles: ["quick" as const] },
         trivy: { profiles: ["release" as const] },
+        actionlint: { profiles: ["ci" as const] },
       },
     };
     const merged = mergeConfig(file);
     merged.tools.knip.profiles.push("ci");
     merged.tools.trivy.profiles.push("ci");
+    merged.tools.actionlint.profiles.push("release");
 
     expect(file.tools.knip.profiles).toEqual(["quick"]);
     expect(file.tools.trivy.profiles).toEqual(["release"]);
+    expect(file.tools.actionlint.profiles).toEqual(["ci"]);
   });
 });
 
@@ -158,12 +198,17 @@ describe("loadConfig tools", () => {
     }
     expect(result.config.tools.knip).toEqual(knipDefaults);
     expect(result.config.tools.trivy).toEqual(trivyDefaults);
+    expect(result.config.tools.actionlint).toEqual(actionlintDefaults);
   });
 
   it("accepts a tool path inside the root", async () => {
     await writeConfig({
       version: 1,
-      tools: { knip: { path: "node_modules/.bin/knip" }, trivy: { path: "bin/trivy" } },
+      tools: {
+        knip: { path: "node_modules/.bin/knip" },
+        trivy: { path: "bin/trivy" },
+        actionlint: { path: "bin/actionlint" },
+      },
     });
 
     const result = await load();
@@ -173,6 +218,7 @@ describe("loadConfig tools", () => {
     }
     expect(result.config.tools.knip.path).toBe("node_modules/.bin/knip");
     expect(result.config.tools.trivy.path).toBe("bin/trivy");
+    expect(result.config.tools.actionlint.path).toBe("bin/actionlint");
   });
 
   it("rejects a tool path that escapes the root", async () => {
@@ -191,6 +237,12 @@ describe("loadConfig tools", () => {
     await writeConfig({ version: 1, tools: { trivy: { path: "../trivy" } } });
 
     expect(issues(await load()).map((issue) => issue.pointer)).toEqual(["/tools/trivy/path"]);
+  });
+
+  it("rejects an actionlint path that escapes the root", async () => {
+    await writeConfig({ version: 1, tools: { actionlint: { path: "../actionlint" } } });
+
+    expect(issues(await load()).map((issue) => issue.pointer)).toEqual(["/tools/actionlint/path"]);
   });
 
   it("rejects an absolute tool path even inside the root", async () => {

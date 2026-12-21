@@ -1,3 +1,5 @@
+import { ci001ScriptRule } from "../../checks/ci/ci-001-script.js";
+import { ci002NodeVersionRule } from "../../checks/ci/ci-002-node-version.js";
 import { compose003ReferencesRule } from "../../checks/compose/compose-003-references.js";
 import { docker001PortRule } from "../../checks/docker/docker-001-port.js";
 import { docker002ArtifactRule } from "../../checks/docker/docker-002-artifact.js";
@@ -22,6 +24,8 @@ export const BUILTIN_RULES: readonly RuleDefinition[] = [
   docker002ArtifactRule,
   compose003ReferencesRule,
   docker004HealthcheckRule,
+  ci001ScriptRule,
+  ci002NodeVersionRule,
 ];
 
 export function listRules(): readonly RuleDefinition[] {

@@ -1,0 +1,7 @@
+name: actionlint errors
+on: [push]
+jobs:
+  broken:
+    steps:
+      - run: echo "${{ unknown_context.value }}"
+      - run: echo "${{ github.actor"

@@ -118,7 +118,7 @@ describe("customTools validation", () => {
   });
 
   it("rejects ids owned by built-in tools", () => {
-    for (const id of ["knip", "trivy"]) {
+    for (const id of ["knip", "trivy", "actionlint"]) {
       const issues = validateConfig(
         { version: 1, customTools: [{ id, command: { command: "node" }, output: "sarif" }] },
         ROOT,

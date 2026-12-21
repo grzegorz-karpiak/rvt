@@ -1,0 +1,9 @@
+name: Missing script
+on: [push]
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pnpm run lint
+      - run: npm run does-not-exist

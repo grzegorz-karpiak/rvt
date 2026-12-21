@@ -1,0 +1,10 @@
+name: Dynamic
+on: [push]
+jobs:
+  dynamic:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        script: [build, test]
+    steps:
+      - run: pnpm run ${{ matrix.script }}

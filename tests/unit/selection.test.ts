@@ -155,6 +155,12 @@ function toolConfig(overrides: Partial<EffectiveToolConfig> = {}): EffectiveConf
       profiles: ["ci", "release"],
       timeoutMs: 600_000,
     },
+    actionlint: {
+      enabled: "auto",
+      path: null,
+      profiles: ["ci", "release"],
+      timeoutMs: 300_000,
+    },
   };
 }
 

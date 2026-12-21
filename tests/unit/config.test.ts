@@ -48,6 +48,12 @@ describe("defaultConfig", () => {
       tools: {
         knip: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 300_000 },
         trivy: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 600_000 },
+        actionlint: {
+          enabled: "auto",
+          path: null,
+          profiles: ["ci", "release"],
+          timeoutMs: 300_000,
+        },
       },
       customChecks: [],
       customTools: [],
@@ -65,6 +71,12 @@ describe("defaultConfig", () => {
       tools: {
         knip: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 300_000 },
         trivy: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 600_000 },
+        actionlint: {
+          enabled: "auto",
+          path: null,
+          profiles: ["ci", "release"],
+          timeoutMs: 300_000,
+        },
       },
       customChecks: [],
       customTools: [],
@@ -104,6 +116,12 @@ describe("mergeConfig", () => {
           timeoutMs: 1_000,
         },
         trivy: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 600_000 },
+        actionlint: {
+          enabled: "auto",
+          path: null,
+          profiles: ["ci", "release"],
+          timeoutMs: 300_000,
+        },
       },
       customChecks: [],
       customTools: [],
@@ -140,6 +158,12 @@ describe("loadConfig", () => {
         tools: {
           knip: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 300_000 },
           trivy: { enabled: "auto", path: null, profiles: ["ci", "release"], timeoutMs: 600_000 },
+          actionlint: {
+            enabled: "auto",
+            path: null,
+            profiles: ["ci", "release"],
+            timeoutMs: 300_000,
+          },
         },
         customChecks: [],
         customTools: [],

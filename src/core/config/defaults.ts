@@ -17,6 +17,9 @@ export const DEFAULT_KNIP_PROFILES: readonly ProfileName[] = ["ci", "release"];
 /** Profiles that include Trivy when neither the config nor a CLI flag narrows them. */
 export const DEFAULT_TRIVY_PROFILES: readonly ProfileName[] = ["ci", "release"];
 
+/** Profiles that include actionlint when neither the config nor a CLI flag narrows them. */
+export const DEFAULT_ACTIONLINT_PROFILES: readonly ProfileName[] = ["ci", "release"];
+
 /** Timeout of one external tool run when the config does not set one (5 minutes). */
 export const DEFAULT_TOOL_TIMEOUT_MS = 300_000;
 
@@ -104,7 +107,11 @@ export interface EffectiveConfig {
     failOn: Severity;
     rules: Record<string, RuleConfig>;
   };
-  tools: { knip: EffectiveToolConfig; trivy: EffectiveToolConfig };
+  tools: {
+    knip: EffectiveToolConfig;
+    trivy: EffectiveToolConfig;
+    actionlint: EffectiveToolConfig;
+  };
   /** Config order is preserved; the report sorts by check id. */
   customChecks: EffectiveCustomCheck[];
   /** Config order is preserved; the report sorts by check id. */
@@ -128,6 +135,12 @@ export function defaultConfig(): EffectiveConfig {
         path: null,
         profiles: [...DEFAULT_TRIVY_PROFILES],
         timeoutMs: DEFAULT_TRIVY_TIMEOUT_MS,
+      },
+      actionlint: {
+        enabled: "auto",
+        path: null,
+        profiles: [...DEFAULT_ACTIONLINT_PROFILES],
+        timeoutMs: DEFAULT_TOOL_TIMEOUT_MS,
       },
     },
     customChecks: [],
@@ -160,6 +173,7 @@ export function mergeConfig(file: ConfigFile): EffectiveConfig {
 
   mergeToolConfig(effective.tools.knip, file.tools?.knip);
   mergeToolConfig(effective.tools.trivy, file.tools?.trivy);
+  mergeToolConfig(effective.tools.actionlint, file.tools?.actionlint);
 
   effective.customChecks = (file.customChecks ?? []).map(toEffectiveCustomCheck);
   effective.customTools = (file.customTools ?? []).map(toEffectiveCustomTool);

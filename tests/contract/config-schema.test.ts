@@ -48,6 +48,12 @@ describe("config schema v1", () => {
           profiles: ["ci"],
           timeoutMs: 900_000,
         },
+        actionlint: {
+          enabled: "disabled",
+          path: "bin/actionlint",
+          profiles: ["release"],
+          timeoutMs: 120_000,
+        },
       },
       customChecks: [
         {
@@ -90,6 +96,9 @@ describe("config schema v1", () => {
     expect(Value.Check(ConfigFileSchema, { version: 1, tools: { trivy: { enabled: true } } })).toBe(
       true,
     );
+    expect(
+      Value.Check(ConfigFileSchema, { version: 1, tools: { actionlint: { enabled: false } } }),
+    ).toBe(true);
   });
 
   describe("rejects malformed configs", () => {
@@ -119,6 +128,7 @@ describe("config schema v1", () => {
       ["an unknown tool", { version: 1, tools: { hadolint: {} } }],
       ["an unknown knip key", { version: 1, tools: { knip: { install: true } } }],
       ["an unknown trivy key", { version: 1, tools: { trivy: { scanners: ["vuln"] } } }],
+      ["an unknown actionlint key", { version: 1, tools: { actionlint: { color: true } } }],
       ["an invalid tool activation", { version: 1, tools: { knip: { enabled: "always" } } }],
       ["a numeric tool activation", { version: 1, tools: { knip: { enabled: 1 } } }],
       ["an empty tool profiles list", { version: 1, tools: { knip: { profiles: [] } } }],

@@ -1,3 +1,4 @@
+import { actionlintAdapter } from "../../adapters/actionlint/index.js";
 import { knipAdapter } from "../../adapters/knip/index.js";
 import { trivyAdapter } from "../../adapters/trivy/index.js";
 import type { ProcessResult, ProcessSpec } from "../../process/exec.js";
@@ -43,7 +44,11 @@ export interface AdapterDefinition {
 }
 
 /** Every adapter RVT ships, in report order. */
-export const BUILTIN_ADAPTERS: readonly AdapterDefinition[] = [knipAdapter, trivyAdapter];
+export const BUILTIN_ADAPTERS: readonly AdapterDefinition[] = [
+  knipAdapter,
+  trivyAdapter,
+  actionlintAdapter,
+];
 
 export function listAdapters(): readonly AdapterDefinition[] {
   return BUILTIN_ADAPTERS;

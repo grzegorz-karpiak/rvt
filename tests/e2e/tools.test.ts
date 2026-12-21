@@ -53,11 +53,12 @@ async function project(files: Record<string, unknown>): Promise<string> {
   return root;
 }
 
-type FakeToolName = "knip" | "trivy";
+type FakeToolName = "knip" | "trivy" | "actionlint";
 
 const FAKE_VERSIONS: Record<FakeToolName, string> = {
   knip: "5.0.0",
   trivy: "0.77.0",
+  actionlint: "1.7.7",
 };
 
 /** Writes an executable fake tool and returns its directory. */
@@ -240,23 +241,28 @@ describe("rvt tools", () => {
     expect(result.stdout).toContain("version=5.0.0");
   });
 
-  it("lists both registered tools in registry order", async () => {
+  it("lists every registered tool in registry order", async () => {
     const root = await project({
       "rvt.config.json": {
         version: 1,
-        tools: { knip: { path: "bin/knip" }, trivy: { path: "bin/trivy" } },
+        tools: {
+          knip: { path: "bin/knip" },
+          trivy: { path: "bin/trivy" },
+          actionlint: { path: "bin/actionlint" },
+        },
       },
     });
     const binDir = path.join(root, "bin");
     await fakeTool(binDir);
     await fakeTool(binDir, "trivy");
+    await fakeTool(binDir, "actionlint");
 
     const result = await run(["tools", "list", "--root", root, "--format", "json"]);
 
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe("");
     const reports = parseReports(result.stdout);
-    expect(reports.map((report) => report.id)).toEqual(["knip", "trivy"]);
+    expect(reports.map((report) => report.id)).toEqual(["knip", "trivy", "actionlint"]);
     const trivy = at(reports, 1);
     expect(trivy.displayName).toBe("Trivy");
     expect(trivy.activation).toBe("auto");
@@ -267,6 +273,20 @@ describe("rvt tools", () => {
     expect(trivy.documentationPath).toBe("docs/tools/trivy.md");
     expect(trivy.path?.toLowerCase()).toBe(
       path.join(binDir, isWindows ? "trivy.cmd" : "trivy").toLowerCase(),
+    );
+    const actionlint = at(reports, 2);
+    expect(actionlint).toMatchObject({
+      id: "actionlint",
+      displayName: "actionlint",
+      activation: "auto",
+      status: "available",
+      version: "1.7.7",
+      supportedRange: ">=1 <2",
+      profiles: ["ci", "release"],
+      documentationPath: "docs/tools/actionlint.md",
+    });
+    expect(actionlint.path?.toLowerCase()).toBe(
+      path.join(binDir, isWindows ? "actionlint.cmd" : "actionlint").toLowerCase(),
     );
   });
 

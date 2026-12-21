@@ -100,6 +100,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--no-custom` now also skips custom tools; `docs/custom-tools.md` and
   `docs/output-formats.md` document both directions.
 
+- `RVT-CI-001` (workflow runs a package script that does not exist) and
+  `RVT-CI-002` (workflow Node version does not satisfy `engines.node`), with a
+  safe workflow model, rule documents and fixtures; `docs/ci-checks.md`
+  documents the contract.
+- `tools.actionlint` configuration (activation, executable path, profiles and
+  timeout), additive to config v1.
+- The actionlint adapter: one run at the root with deterministic flags, JSONL
+  parsing into `actionlint:<kind>` findings with 1-based positions, and
+  shellcheck/pyflakes disabled by default.
+- A real-actionlint smoke test in one pinned CI cell, and
+  `docs/tools/actionlint.md`.
+
 ## [0.1.0] - 2026-08-14
 
 First usable check.

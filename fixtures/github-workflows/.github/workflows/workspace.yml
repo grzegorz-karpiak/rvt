@@ -1,0 +1,11 @@
+name: Workspace
+on: [push]
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - run: pnpm run build
+      - run: npm run test

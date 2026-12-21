@@ -125,7 +125,11 @@ describe("trivy adapter definition", () => {
   it("is registered after Knip", () => {
     expect(getAdapter("trivy")).toBe(trivyAdapter);
     expect(getAdaptersForTool("trivy")).toStrictEqual([trivyAdapter]);
-    expect(BUILTIN_ADAPTERS.map((adapter) => adapter.id)).toStrictEqual(["knip", "trivy"]);
+    expect(BUILTIN_ADAPTERS.map((adapter) => adapter.id)).toStrictEqual([
+      "knip",
+      "trivy",
+      "actionlint",
+    ]);
   });
 });
 

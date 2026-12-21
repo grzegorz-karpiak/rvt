@@ -55,4 +55,16 @@ jobs:
       - name: Download the Trivy database (one matrix cell)
         if: runner.os == 'Linux' && matrix.node == '22'
         run: trivy fs --download-db-only
+      # The same cell gets a real actionlint so tests/smoke/actionlint.test.ts
+      # runs for real; elsewhere it skips. The tarball is pinned and verified
+      # against the release checksums.
+      - name: Install actionlint for the smoke test (one matrix cell)
+        if: runner.os == 'Linux' && matrix.node == '22'
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/actionlint.tar.gz" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          curl -sSfL -o "$RUNNER_TEMP/actionlint_checksums.txt" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_checksums.txt
+          (cd "$RUNNER_TEMP" && grep ' actionlint_1.7.12_linux_amd64.tar.gz$' actionlint_checksums.txt | sha256sum -c -)
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$HOME/.local/bin" actionlint
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: pnpm test

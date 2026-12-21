@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { defaultConfig } from "../../../src/core/config/defaults.js";
 import {
   KNIP_STDERR_LIMIT_BYTES,
   KNIP_STDOUT_LIMIT_BYTES,
@@ -41,6 +42,7 @@ const context: AdapterContext = {
   stack: typescriptStack,
   tool: { id: "knip", path: "/usr/local/bin/knip", version: "6.56.2" },
   timeoutMs: 45_000,
+  config: defaultConfig(),
 };
 
 function success(overrides: Partial<ProcessSuccess> = {}): ProcessSuccess {

@@ -8,6 +8,7 @@ import {
   DEFAULT_TOOL_TIMEOUT_MS,
   DEFAULT_TRIVY_PROFILES,
   DEFAULT_TRIVY_TIMEOUT_MS,
+  DEFAULT_ZIZMOR_PROFILES,
   defaultConfig,
   mergeConfig,
 } from "../../src/core/config/defaults.js";
@@ -64,10 +65,19 @@ const actionlintDefaults = {
   timeoutMs: 300_000,
 } as const;
 
+const zizmorDefaults = {
+  enabled: "auto",
+  path: null,
+  profiles: ["ci", "release"],
+  timeoutMs: 300_000,
+  online: false,
+} as const;
+
 const allToolDefaults = {
   knip: knipDefaults,
   trivy: trivyDefaults,
   actionlint: actionlintDefaults,
+  zizmor: zizmorDefaults,
 } as const;
 
 describe("tools defaults", () => {
@@ -81,6 +91,8 @@ describe("tools defaults", () => {
     first.tools.knip.path = "bin/knip";
     first.tools.trivy.timeoutMs = 1;
     first.tools.actionlint.profiles.push("quick");
+    first.tools.zizmor.profiles.push("quick");
+    first.tools.zizmor.online = true;
 
     expect(defaultConfig().tools).toEqual(allToolDefaults);
   });
@@ -89,6 +101,7 @@ describe("tools defaults", () => {
     expect(DEFAULT_KNIP_PROFILES).toEqual(["ci", "release"]);
     expect(DEFAULT_TRIVY_PROFILES).toEqual(["ci", "release"]);
     expect(DEFAULT_ACTIONLINT_PROFILES).toEqual(["ci", "release"]);
+    expect(DEFAULT_ZIZMOR_PROFILES).toEqual(["ci", "release"]);
     expect(DEFAULT_TOOL_TIMEOUT_MS).toBe(300_000);
     expect(DEFAULT_TRIVY_TIMEOUT_MS).toBe(600_000);
   });
@@ -167,6 +180,36 @@ describe("mergeConfig tools", () => {
     });
   });
 
+  it("overlays every zizmor field, including the online opt-in", () => {
+    expect(
+      mergeConfig({
+        version: 1,
+        tools: {
+          zizmor: {
+            enabled: "required",
+            path: "bin/zizmor",
+            profiles: ["quick"],
+            timeoutMs: 4_000,
+            online: true,
+          },
+        },
+      }).tools.zizmor,
+    ).toEqual({
+      enabled: "required",
+      path: "bin/zizmor",
+      profiles: ["quick"],
+      timeoutMs: 4_000,
+      online: true,
+    });
+  });
+
+  it("keeps zizmor offline unless the file opts in", () => {
+    expect(mergeConfig({ version: 1 }).tools.zizmor.online).toBe(false);
+    expect(
+      mergeConfig({ version: 1, tools: { zizmor: { enabled: "auto" } } }).tools.zizmor.online,
+    ).toBe(false);
+  });
+
   it("copies profiles instead of sharing the file array", () => {
     const file = {
       version: 1 as const,
@@ -174,16 +217,19 @@ describe("mergeConfig tools", () => {
         knip: { profiles: ["quick" as const] },
         trivy: { profiles: ["release" as const] },
         actionlint: { profiles: ["ci" as const] },
+        zizmor: { profiles: ["ci" as const] },
       },
     };
     const merged = mergeConfig(file);
     merged.tools.knip.profiles.push("ci");
     merged.tools.trivy.profiles.push("ci");
     merged.tools.actionlint.profiles.push("release");
+    merged.tools.zizmor.profiles.push("release");
 
     expect(file.tools.knip.profiles).toEqual(["quick"]);
     expect(file.tools.trivy.profiles).toEqual(["release"]);
     expect(file.tools.actionlint.profiles).toEqual(["ci"]);
+    expect(file.tools.zizmor.profiles).toEqual(["ci"]);
   });
 });
 
@@ -199,6 +245,7 @@ describe("loadConfig tools", () => {
     expect(result.config.tools.knip).toEqual(knipDefaults);
     expect(result.config.tools.trivy).toEqual(trivyDefaults);
     expect(result.config.tools.actionlint).toEqual(actionlintDefaults);
+    expect(result.config.tools.zizmor).toEqual(zizmorDefaults);
   });
 
   it("accepts a tool path inside the root", async () => {
@@ -208,6 +255,7 @@ describe("loadConfig tools", () => {
         knip: { path: "node_modules/.bin/knip" },
         trivy: { path: "bin/trivy" },
         actionlint: { path: "bin/actionlint" },
+        zizmor: { path: "bin/zizmor" },
       },
     });
 
@@ -219,6 +267,7 @@ describe("loadConfig tools", () => {
     expect(result.config.tools.knip.path).toBe("node_modules/.bin/knip");
     expect(result.config.tools.trivy.path).toBe("bin/trivy");
     expect(result.config.tools.actionlint.path).toBe("bin/actionlint");
+    expect(result.config.tools.zizmor.path).toBe("bin/zizmor");
   });
 
   it("rejects a tool path that escapes the root", async () => {
@@ -243,6 +292,12 @@ describe("loadConfig tools", () => {
     await writeConfig({ version: 1, tools: { actionlint: { path: "../actionlint" } } });
 
     expect(issues(await load()).map((issue) => issue.pointer)).toEqual(["/tools/actionlint/path"]);
+  });
+
+  it("rejects a zizmor path that escapes the root", async () => {
+    await writeConfig({ version: 1, tools: { zizmor: { path: "../zizmor" } } });
+
+    expect(issues(await load()).map((issue) => issue.pointer)).toEqual(["/tools/zizmor/path"]);
   });
 
   it("rejects an absolute tool path even inside the root", async () => {

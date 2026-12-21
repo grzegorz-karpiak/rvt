@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { defaultConfig } from "../../../src/core/config/defaults.js";
 import { trivyAdapter } from "../../../src/adapters/trivy/index.js";
 import {
   TRIVY_STDERR_LIMIT_BYTES,
@@ -38,6 +39,7 @@ const context: AdapterContext = {
   stack: typescriptStack,
   tool: { id: "trivy", path: "/usr/local/bin/trivy", version: "0.58.1" },
   timeoutMs: 45_000,
+  config: defaultConfig(),
 };
 
 function success(overrides: Partial<ProcessSuccess> = {}): ProcessSuccess {
@@ -129,6 +131,7 @@ describe("trivy adapter definition", () => {
       "knip",
       "trivy",
       "actionlint",
+      "zizmor",
     ]);
   });
 });

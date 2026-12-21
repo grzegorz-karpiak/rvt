@@ -54,6 +54,13 @@ describe("config schema v1", () => {
           profiles: ["release"],
           timeoutMs: 120_000,
         },
+        zizmor: {
+          enabled: "auto",
+          path: "bin/zizmor",
+          profiles: ["ci"],
+          timeoutMs: 300_000,
+          online: true,
+        },
       },
       customChecks: [
         {
@@ -99,6 +106,9 @@ describe("config schema v1", () => {
     expect(
       Value.Check(ConfigFileSchema, { version: 1, tools: { actionlint: { enabled: false } } }),
     ).toBe(true);
+    expect(
+      Value.Check(ConfigFileSchema, { version: 1, tools: { zizmor: { enabled: true } } }),
+    ).toBe(true);
   });
 
   describe("rejects malformed configs", () => {
@@ -129,6 +139,8 @@ describe("config schema v1", () => {
       ["an unknown knip key", { version: 1, tools: { knip: { install: true } } }],
       ["an unknown trivy key", { version: 1, tools: { trivy: { scanners: ["vuln"] } } }],
       ["an unknown actionlint key", { version: 1, tools: { actionlint: { color: true } } }],
+      ["an unknown zizmor key", { version: 1, tools: { zizmor: { persona: "auditor" } } }],
+      ["a non-boolean zizmor online", { version: 1, tools: { zizmor: { online: "yes" } } }],
       ["an invalid tool activation", { version: 1, tools: { knip: { enabled: "always" } } }],
       ["a numeric tool activation", { version: 1, tools: { knip: { enabled: 1 } } }],
       ["an empty tool profiles list", { version: 1, tools: { knip: { profiles: [] } } }],

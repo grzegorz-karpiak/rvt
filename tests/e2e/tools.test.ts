@@ -53,12 +53,13 @@ async function project(files: Record<string, unknown>): Promise<string> {
   return root;
 }
 
-type FakeToolName = "knip" | "trivy" | "actionlint";
+type FakeToolName = "knip" | "trivy" | "actionlint" | "zizmor";
 
 const FAKE_VERSIONS: Record<FakeToolName, string> = {
   knip: "5.0.0",
   trivy: "0.77.0",
   actionlint: "1.7.7",
+  zizmor: "1.15.0",
 };
 
 /** Writes an executable fake tool and returns its directory. */
@@ -249,6 +250,7 @@ describe("rvt tools", () => {
           knip: { path: "bin/knip" },
           trivy: { path: "bin/trivy" },
           actionlint: { path: "bin/actionlint" },
+          zizmor: { path: "bin/zizmor" },
         },
       },
     });
@@ -256,13 +258,14 @@ describe("rvt tools", () => {
     await fakeTool(binDir);
     await fakeTool(binDir, "trivy");
     await fakeTool(binDir, "actionlint");
+    await fakeTool(binDir, "zizmor");
 
     const result = await run(["tools", "list", "--root", root, "--format", "json"]);
 
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe("");
     const reports = parseReports(result.stdout);
-    expect(reports.map((report) => report.id)).toEqual(["knip", "trivy", "actionlint"]);
+    expect(reports.map((report) => report.id)).toEqual(["knip", "trivy", "actionlint", "zizmor"]);
     const trivy = at(reports, 1);
     expect(trivy.displayName).toBe("Trivy");
     expect(trivy.activation).toBe("auto");
@@ -287,6 +290,20 @@ describe("rvt tools", () => {
     });
     expect(actionlint.path?.toLowerCase()).toBe(
       path.join(binDir, isWindows ? "actionlint.cmd" : "actionlint").toLowerCase(),
+    );
+    const zizmor = at(reports, 3);
+    expect(zizmor).toMatchObject({
+      id: "zizmor",
+      displayName: "zizmor",
+      activation: "auto",
+      status: "available",
+      version: "1.15.0",
+      supportedRange: ">=1 <2",
+      profiles: ["ci", "release"],
+      documentationPath: "docs/tools/zizmor.md",
+    });
+    expect(zizmor.path?.toLowerCase()).toBe(
+      path.join(binDir, isWindows ? "zizmor.cmd" : "zizmor").toLowerCase(),
     );
   });
 

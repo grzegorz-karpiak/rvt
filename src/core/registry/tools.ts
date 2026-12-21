@@ -10,6 +10,7 @@ import {
   DEFAULT_TOOL_TIMEOUT_MS,
   DEFAULT_TRIVY_PROFILES,
   DEFAULT_TRIVY_TIMEOUT_MS,
+  DEFAULT_ZIZMOR_PROFILES,
   type EffectiveConfig,
   type EffectiveToolConfig,
   type ToolActivation,
@@ -26,7 +27,7 @@ const VERSION_OUTPUT_LIMIT_BYTES = 64 * 1024;
 const VERSION_EXCERPT_LENGTH = 200;
 
 /** Ids of the external tools RVT integrates. */
-export type ToolId = "knip" | "trivy" | "actionlint";
+export type ToolId = "knip" | "trivy" | "actionlint" | "zizmor";
 
 /** Database/check-bundle metadata a tool exposes in its version output. */
 export interface ToolDatabaseInfo {
@@ -95,8 +96,26 @@ export const ACTIONLINT_TOOL: ToolDefinition = {
   documentationPath: "docs/tools/actionlint.md",
 };
 
+/** zizmor: GitHub Actions security audits (Stage 12). */
+export const ZIZMOR_TOOL: ToolDefinition = {
+  id: "zizmor",
+  displayName: "zizmor",
+  executableNames: ["zizmor"],
+  versionArgs: ["--version"],
+  // Pinned from the first recorded real run (S12-06); zizmor releases are 1.x.
+  supportedRange: ">=1 <2",
+  defaultTimeoutMs: DEFAULT_TOOL_TIMEOUT_MS,
+  defaultProfiles: DEFAULT_ZIZMOR_PROFILES,
+  documentationPath: "docs/tools/zizmor.md",
+};
+
 /** Every tool RVT knows about, in report order. */
-export const BUILTIN_TOOLS: readonly ToolDefinition[] = [KNIP_TOOL, TRIVY_TOOL, ACTIONLINT_TOOL];
+export const BUILTIN_TOOLS: readonly ToolDefinition[] = [
+  KNIP_TOOL,
+  TRIVY_TOOL,
+  ACTIONLINT_TOOL,
+  ZIZMOR_TOOL,
+];
 
 /** Discovery outcome; `skipped` exists only when the activation is `disabled`. */
 export type ToolStatus = "available" | "unavailable" | "unsupported" | "skipped";
@@ -166,6 +185,7 @@ export async function inspectTools(options: InspectToolsOptions): Promise<ToolRe
     knip: options.config.tools.knip,
     trivy: options.config.tools.trivy,
     actionlint: options.config.tools.actionlint,
+    zizmor: options.config.tools.zizmor,
   };
 
   const reports: ToolReport[] = [];

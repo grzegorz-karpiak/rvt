@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { defaultConfig } from "../../src/core/config/defaults.js";
 import {
   type AdapterContext,
   type AdapterDefinition,
@@ -38,6 +39,7 @@ const context: AdapterContext = {
   stack,
   tool: { id: "knip", path: "/usr/local/bin/knip", version: "6.2.0" },
   timeoutMs: 30_000,
+  config: defaultConfig(),
 };
 
 const processResult: ProcessResult = {

@@ -67,4 +67,15 @@ jobs:
           mkdir -p "$HOME/.local/bin"
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$HOME/.local/bin" actionlint
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # The same cell gets a real zizmor so tests/smoke/zizmor.test.ts runs for
+      # real; elsewhere it skips. The release publishes no checksums file, so
+      # the archive digest is pinned here and verified before extraction.
+      - name: Install zizmor for the smoke test (one matrix cell)
+        if: runner.os == 'Linux' && matrix.node == '22'
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/zizmor.tar.gz" https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-unknown-linux-gnu.tar.gz
+          echo "3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43  $RUNNER_TEMP/zizmor.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$RUNNER_TEMP/zizmor.tar.gz" -C "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: pnpm test

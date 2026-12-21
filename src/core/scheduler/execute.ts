@@ -148,6 +148,7 @@ async function executeAdapter(
     stack: input.stack,
     tool: { id: adapter.toolId, path: report.path, version: report.version },
     timeoutMs: input.config.tools[adapter.toolId].timeoutMs,
+    config: input.config,
   };
   const spec = adapter.buildInvocation(context);
   const processResult = await runProcess(

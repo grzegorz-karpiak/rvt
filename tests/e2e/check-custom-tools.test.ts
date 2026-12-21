@@ -191,7 +191,8 @@ describe("rvt check with custom tools", () => {
         entry.checkId.startsWith("tool:") &&
         entry.checkId !== "tool:knip" &&
         entry.checkId !== "tool:trivy" &&
-        entry.checkId !== "tool:actionlint",
+        entry.checkId !== "tool:actionlint" &&
+        entry.checkId !== "tool:zizmor",
     )) {
       expect(execution.status).toBe("skipped");
       expect(execution.reason).toBe("disabled by --no-custom");

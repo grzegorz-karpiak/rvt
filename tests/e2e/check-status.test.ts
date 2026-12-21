@@ -58,7 +58,7 @@ describe("rvt check statuses", () => {
     expect(terminal.exitCode).toBe(0);
     expect(terminal.stderr).toBe("");
     expect(terminal.stdout).toContain(
-      `Checks: ${listRules().length - 3} passed, 3 skipped, 3 not applicable`,
+      `Checks: ${listRules().length - 3} passed, 4 skipped, 3 not applicable`,
     );
     // The only warnings are the profile-excluded tools: quick is built-ins only.
     expect(terminal.stdout).toContain('SKIPPED  tool:knip  not included in profile "quick"');
@@ -121,14 +121,14 @@ describe("rvt check statuses", () => {
     expect(terminal.stderr).toBe("");
     expect(terminal.stdout).toContain("1 passed");
     // Every registry rule except the selected one, plus the profile-excluded tools.
-    expect(terminal.stdout).toContain(`Checks: 1 passed, ${listRules().length + 2} skipped`);
+    expect(terminal.stdout).toContain(`Checks: 1 passed, ${listRules().length + 3} skipped`);
     expect(terminal.stdout).toContain("SKIPPED  builtin:RVT-PKG-002  not selected by --rule");
     expect(terminal.stdout).toContain("SKIPPED  tool:knip");
     expect(terminal.stdout).toContain("SKIPPED  tool:trivy");
     expect(terminal.stdout).toContain("Result: PASSED WITH WARNINGS");
 
     // Excluded rules never disappear: every registry rule appears exactly once.
-    expect(envelope.checks).toHaveLength(listRules().length + 3);
+    expect(envelope.checks).toHaveLength(listRules().length + 4);
     const skipped = envelope.checks.filter(
       (check) => check.kind === "builtin" && check.status === "skipped",
     );
@@ -168,7 +168,7 @@ describe("rvt check statuses", () => {
       reason: "no workspace declaration detected",
     });
     expect(envelope.summary.checks.byStatus.not_applicable).toBe(9);
-    expect(envelope.summary.checks.byStatus.skipped).toBe(3);
+    expect(envelope.summary.checks.byStatus.skipped).toBe(4);
   });
 
   it("records the selected profile in terminal and JSON output", async () => {
@@ -177,7 +177,7 @@ describe("rvt check statuses", () => {
     const envelope = parseEnvelope(json.stdout);
     expect(envelope.run.profile).toBe("ci");
     // Every rule plus the tool checks the ci profile includes.
-    expect(envelope.checks).toHaveLength(listRules().length + 3);
+    expect(envelope.checks).toHaveLength(listRules().length + 4);
     expect(envelope.checks.find((check) => check.checkId === "tool:knip")).toBeDefined();
     expect(envelope.checks.find((check) => check.checkId === "tool:trivy")).toBeDefined();
 

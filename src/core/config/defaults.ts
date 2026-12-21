@@ -20,6 +20,9 @@ export const DEFAULT_TRIVY_PROFILES: readonly ProfileName[] = ["ci", "release"];
 /** Profiles that include actionlint when neither the config nor a CLI flag narrows them. */
 export const DEFAULT_ACTIONLINT_PROFILES: readonly ProfileName[] = ["ci", "release"];
 
+/** Profiles that include zizmor when neither the config nor a CLI flag narrows them. */
+export const DEFAULT_ZIZMOR_PROFILES: readonly ProfileName[] = ["ci", "release"];
+
 /** Timeout of one external tool run when the config does not set one (5 minutes). */
 export const DEFAULT_TOOL_TIMEOUT_MS = 300_000;
 
@@ -96,6 +99,12 @@ export interface EffectiveToolConfig {
   timeoutMs: number;
 }
 
+/** zizmor additionally decides between its offline default and the online opt-in. */
+export interface EffectiveZizmorConfig extends EffectiveToolConfig {
+  /** Network access: false (default) passes `--offline`. The token is inherited, never configured. */
+  online: boolean;
+}
+
 /**
  * The effective configuration after the defaults merge: every field is
  * defined, so consumers never re-implement a fallback.
@@ -111,6 +120,7 @@ export interface EffectiveConfig {
     knip: EffectiveToolConfig;
     trivy: EffectiveToolConfig;
     actionlint: EffectiveToolConfig;
+    zizmor: EffectiveZizmorConfig;
   };
   /** Config order is preserved; the report sorts by check id. */
   customChecks: EffectiveCustomCheck[];
@@ -141,6 +151,13 @@ export function defaultConfig(): EffectiveConfig {
         path: null,
         profiles: [...DEFAULT_ACTIONLINT_PROFILES],
         timeoutMs: DEFAULT_TOOL_TIMEOUT_MS,
+      },
+      zizmor: {
+        enabled: "auto",
+        path: null,
+        profiles: [...DEFAULT_ZIZMOR_PROFILES],
+        timeoutMs: DEFAULT_TOOL_TIMEOUT_MS,
+        online: false,
       },
     },
     customChecks: [],
@@ -174,6 +191,10 @@ export function mergeConfig(file: ConfigFile): EffectiveConfig {
   mergeToolConfig(effective.tools.knip, file.tools?.knip);
   mergeToolConfig(effective.tools.trivy, file.tools?.trivy);
   mergeToolConfig(effective.tools.actionlint, file.tools?.actionlint);
+  mergeToolConfig(effective.tools.zizmor, file.tools?.zizmor);
+  if (file.tools?.zizmor?.online !== undefined) {
+    effective.tools.zizmor.online = file.tools.zizmor.online;
+  }
 
   effective.customChecks = (file.customChecks ?? []).map(toEffectiveCustomCheck);
   effective.customTools = (file.customTools ?? []).map(toEffectiveCustomTool);

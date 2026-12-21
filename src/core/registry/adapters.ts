@@ -1,6 +1,8 @@
 import { actionlintAdapter } from "../../adapters/actionlint/index.js";
 import { knipAdapter } from "../../adapters/knip/index.js";
 import { trivyAdapter } from "../../adapters/trivy/index.js";
+import { zizmorAdapter } from "../../adapters/zizmor/index.js";
+import type { EffectiveConfig } from "../config/defaults.js";
 import type { ProcessResult, ProcessSpec } from "../../process/exec.js";
 import type { Finding } from "../result/types.js";
 import type { StackModel } from "../stack/model.js";
@@ -19,6 +21,8 @@ export interface AdapterContext {
   };
   /** Effective timeout: configuration wins over the tool default. */
   timeoutMs: number;
+  /** Effective configuration, so an adapter can read its own tool settings. */
+  config: EffectiveConfig;
 }
 
 /** A parse either yields contract-v1 findings or a typed operational error. */
@@ -48,6 +52,7 @@ export const BUILTIN_ADAPTERS: readonly AdapterDefinition[] = [
   knipAdapter,
   trivyAdapter,
   actionlintAdapter,
+  zizmorAdapter,
 ];
 
 export function listAdapters(): readonly AdapterDefinition[] {

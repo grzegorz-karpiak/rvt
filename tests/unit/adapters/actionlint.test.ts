@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Value } from "@sinclair/typebox/value";
 import { describe, expect, it } from "vitest";
+import { defaultConfig } from "../../../src/core/config/defaults.js";
 import { actionlintAdapter } from "../../../src/adapters/actionlint/index.js";
 import {
   ACTIONLINT_STDERR_LIMIT_BYTES,
@@ -47,6 +48,7 @@ const context: AdapterContext = {
   stack: workflowStack,
   tool: { id: "actionlint", path: "/usr/local/bin/actionlint", version: "1.7.7" },
   timeoutMs: 45_000,
+  config: defaultConfig(),
 };
 
 function success(overrides: Partial<ProcessSuccess> = {}): ProcessSuccess {

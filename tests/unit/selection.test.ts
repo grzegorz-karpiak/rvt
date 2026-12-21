@@ -161,6 +161,13 @@ function toolConfig(overrides: Partial<EffectiveToolConfig> = {}): EffectiveConf
       profiles: ["ci", "release"],
       timeoutMs: 300_000,
     },
+    zizmor: {
+      enabled: "auto",
+      path: null,
+      profiles: ["ci", "release"],
+      timeoutMs: 300_000,
+      online: false,
+    },
   };
 }
 

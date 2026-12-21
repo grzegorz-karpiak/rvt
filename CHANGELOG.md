@@ -111,6 +111,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shellcheck/pyflakes disabled by default.
 - A real-actionlint smoke test in one pinned CI cell, and
   `docs/tools/actionlint.md`.
+- `tools.zizmor` configuration (activation, executable path, profiles, timeout
+  and the `online` opt-in, offline by default) and the zizmor adapter: one run
+  at the root with `--format=json-v1 --offline`, strict JSON v1 parsing into
+  `zizmor:<audit>` findings with 0-based rows normalized to 1-based positions,
+  and honest exit-code/status mapping.
+- A fake-zizmor e2e suite (findings, empty, malformed, no inputs, crash,
+  timeout, offline assertion, online opt-in, disabled and required-missing)
+  plus a real-zizmor smoke test in one pinned CI cell, and
+  `docs/tools/zizmor.md`.
 
 ## [0.1.0] - 2026-08-14
 

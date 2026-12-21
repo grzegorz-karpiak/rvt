@@ -208,7 +208,7 @@ export function validateConfig(value: unknown, root: string): ConfigIssue[] {
 }
 
 /** Tool ids owned by the built-in registry; a custom tool may not shadow them. */
-const builtinToolIds: ReadonlySet<string> = new Set(["knip", "trivy", "actionlint"]);
+const builtinToolIds: ReadonlySet<string> = new Set(["knip", "trivy", "actionlint", "zizmor"]);
 
 /** Renders issues for stderr: one `file#/pointer: message` line plus its hint each. */
 export function formatConfigIssues(file: string, issues: readonly ConfigIssue[]): string {

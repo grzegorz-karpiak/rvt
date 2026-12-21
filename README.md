@@ -127,7 +127,7 @@ node bin/rvt.js rules list --format json
 
 ## Tools
 
-`rvt check` can run external tools alongside the built-in rules. Knip, Trivy and actionlint are integrated:
+`rvt check` can run external tools alongside the built-in rules. Knip, Trivy, actionlint and zizmor are integrated:
 
 ```bash
 node bin/rvt.js tools list        # readiness: path, version, supported range
@@ -135,7 +135,7 @@ node bin/rvt.js tools check       # exit 2 only when a required tool is unready
 node bin/rvt.js check --profile ci
 ```
 
-Tools are configured under `tools.knip`, `tools.trivy` and `tools.actionlint` in `rvt.config.json` (activation `auto`, `required` or `disabled`, executable path, profiles and timeout); the `quick` profile never runs external tools. A missing tool or database is reported as `unavailable`, never as a pass, and a `required` tool that cannot run makes the run `incomplete` (exit `2`). See [Knip integration](./docs/tools/knip.md), [Trivy integration](./docs/tools/trivy.md), [actionlint integration](./docs/tools/actionlint.md) and [process execution](./docs/process-execution.md).
+Tools are configured under `tools.knip`, `tools.trivy`, `tools.actionlint` and `tools.zizmor` in `rvt.config.json` (activation `auto`, `required` or `disabled`, executable path, profiles and timeout; zizmor also has the `online` opt-in, offline by default); the `quick` profile never runs external tools. A missing tool or database is reported as `unavailable`, never as a pass, and a `required` tool that cannot run makes the run `incomplete` (exit `2`). See [Knip integration](./docs/tools/knip.md), [Trivy integration](./docs/tools/trivy.md), [actionlint integration](./docs/tools/actionlint.md), [zizmor integration](./docs/tools/zizmor.md) and [process execution](./docs/process-execution.md).
 
 ## Custom checks
 
@@ -174,6 +174,7 @@ Custom tools appear as `tool:<id>`, run in the `ci`/`release` profiles only, and
 - [`docs/tools/knip.md`](./docs/tools/knip.md) - Knip integration: versions, configuration, mapping and limits
 - [`docs/tools/trivy.md`](./docs/tools/trivy.md) - Trivy integration: scanners, database lifecycle, mapping and limits
 - [`docs/tools/actionlint.md`](./docs/tools/actionlint.md) - actionlint integration: versions, configuration, JSONL mapping and limits
+- [`docs/tools/zizmor.md`](./docs/tools/zizmor.md) - zizmor integration: offline default, online opt-in, JSON v1 mapping and limits
 - [`docs/process-execution.md`](./docs/process-execution.md) - the process boundary, failure codes and redaction
 - [`planning/implementation-plan.md`](./planning/implementation-plan.md) - recommendation, decisions and document index
 - [`planning/implementation-stages.md`](./planning/implementation-stages.md) - authoritative short vertical stages

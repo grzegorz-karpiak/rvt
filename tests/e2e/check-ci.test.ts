@@ -251,3 +251,168 @@ describe("rvt check with actionlint", () => {
     expect(result.report.run.status).toBe("incomplete");
   });
 });
+
+type ZizmorMode = "report" | "empty" | "malformed" | "noinputs" | "crash" | "hang";
+
+/** Writes a `zizmor` shim that runs the recorded stand-in from the repo. */
+async function fakeZizmor(root: string): Promise<void> {
+  const binDir = path.join(root, "bin");
+  await mkdir(binDir, { recursive: true });
+  const script = path.join(repoRoot, "fixtures/tools/zizmor/fake-zizmor.mjs");
+
+  if (isWindows) {
+    await writeFile(
+      path.join(binDir, "zizmor.cmd"),
+      `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`,
+      "utf8",
+    );
+  } else {
+    const shim = path.join(binDir, "zizmor");
+    await writeFile(shim, `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, "utf8");
+    await chmod(shim, 0o755);
+  }
+}
+
+/** Config that points tools.zizmor.path at the fake shim and silences the other tools. */
+function zizmorConfig(overrides: Record<string, unknown> = {}): unknown {
+  return {
+    version: 1,
+    tools: {
+      knip: { enabled: false },
+      trivy: { enabled: false },
+      actionlint: { enabled: false },
+      zizmor: { path: "bin/zizmor", ...overrides },
+    },
+  };
+}
+
+describe("rvt check with zizmor", () => {
+  async function zizmorProject(
+    mode: ZizmorMode,
+    overrides: Record<string, unknown> = {},
+    env: NodeJS.ProcessEnv = {},
+  ) {
+    const root = await project({ config: zizmorConfig(overrides) });
+    await fakeZizmor(root);
+    const result = await checkJson(root, ["--profile", "ci"], {
+      ZIZMOR_FAKE_MODE: mode,
+      ...env,
+    });
+    return { root, result };
+  }
+
+  it("reports zizmor as skipped in the quick profile", async () => {
+    const root = await project();
+    const result = await checkJson(root);
+
+    expect(result.exitCode).toBe(0);
+    expect(check(result.report, "tool:zizmor")).toMatchObject({ status: "skipped" });
+    expect(check(result.report, "tool:zizmor").reason).toContain('"quick"');
+  });
+
+  it("reports zizmor findings as a failed tool check with metadata", async () => {
+    const { result } = await zizmorProject("report");
+
+    expect(result.exitCode).toBe(1);
+    const zizmor = check(result.report, "tool:zizmor");
+    expect(zizmor.status).toBe("failed");
+    expect(zizmor.findings).toHaveLength(14);
+    expect(zizmor.findings.map((finding) => finding.source.nativeRuleId)).toContain(
+      "zizmor:artipacked",
+    );
+    expect(zizmor.findings.every((finding) => finding.ruleId === "tool:zizmor")).toBe(true);
+    expect(zizmor.tool).toEqual({ name: "zizmor", version: "1.33.1" });
+    expect(result.report.run.status).toBe("blocked");
+  });
+
+  it("passes the tool check when zizmor reports no findings", async () => {
+    const { result } = await zizmorProject("empty");
+
+    expect(result.exitCode).toBe(0);
+    expect(check(result.report, "tool:zizmor").status).toBe("passed");
+  });
+
+  it("runs offline by default and never needs a token", async () => {
+    const { result } = await zizmorProject(
+      "empty",
+      {},
+      {
+        ZIZMOR_FAKE_REQUIRE_OFFLINE: "1",
+        GH_TOKEN: "ghp_offline_sentinel_never_used",
+        HTTPS_PROXY: "http://127.0.0.1:9",
+        HTTP_PROXY: "http://127.0.0.1:9",
+      },
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(check(result.report, "tool:zizmor").status).toBe("passed");
+    expect(result.stdout).not.toContain("ghp_offline_sentinel_never_used");
+  });
+
+  it("drops --offline only with the online opt-in", async () => {
+    const { result } = await zizmorProject(
+      "empty",
+      { online: true },
+      { ZIZMOR_FAKE_REQUIRE_ONLINE: "1" },
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(check(result.report, "tool:zizmor").status).toBe("passed");
+  });
+
+  it("reports malformed zizmor output as an error, never an empty pass", async () => {
+    const { result } = await zizmorProject("malformed");
+
+    expect(result.exitCode).toBe(0);
+    const zizmor = check(result.report, "tool:zizmor");
+    expect(zizmor.status).toBe("error");
+    expect(zizmor.reason).toContain("RVT_PARSE_ERROR");
+  });
+
+  it("reports a no-inputs exit code as an error", async () => {
+    const { result } = await zizmorProject("noinputs");
+
+    const zizmor = check(result.report, "tool:zizmor");
+    expect(zizmor.status).toBe("error");
+    expect(zizmor.reason).toContain("no workflow inputs");
+  });
+
+  it("reports a crashing zizmor as an error", async () => {
+    const { result } = await zizmorProject("crash");
+
+    const zizmor = check(result.report, "tool:zizmor");
+    expect(zizmor.status).toBe("error");
+    expect(zizmor.reason).toContain("RVT_PARSE_ERROR");
+  });
+
+  it("reports a timed-out zizmor as an error instead of hanging", async () => {
+    const { result } = await zizmorProject("hang", { timeoutMs: 200 });
+
+    const zizmor = check(result.report, "tool:zizmor");
+    expect(zizmor.status).toBe("error");
+    expect(zizmor.reason).toContain("RVT_PROCESS_TIMEOUT");
+  });
+
+  it("reports a disabled zizmor as skipped with a reason", async () => {
+    const root = await project({ config: zizmorConfig({ enabled: false }) });
+    const result = await checkJson(root, ["--profile", "ci"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(check(result.report, "tool:zizmor")).toMatchObject({
+      status: "skipped",
+      reason: "disabled by configuration",
+    });
+  });
+
+  it("exits 2 when a required zizmor is missing", async () => {
+    const required = JSON.parse(
+      await readFile(path.join(repoRoot, "fixtures/configs/zizmor-missing.json"), "utf8"),
+    ) as unknown;
+    const root = await project({ config: required });
+    const result = await checkJson(root, ["--profile", "ci"], { PATH: await emptyPath() });
+
+    expect(result.exitCode).toBe(2);
+    expect(check(result.report, "tool:zizmor").status).toBe("unavailable");
+    expect(result.report.run.status).toBe("incomplete");
+  });
+});

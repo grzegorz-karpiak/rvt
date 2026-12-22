@@ -5,6 +5,7 @@ import type {
   EffectiveCustomTool,
 } from "../config/defaults.js";
 import type { AdapterDefinition } from "../registry/adapters.js";
+import { runsInSafeMode } from "../registry/trust.js";
 import type { RuleDefinition } from "../registry/types.js";
 import type { ProfileName } from "../result/envelope.js";
 import type { Origin } from "../result/types.js";
@@ -70,6 +71,8 @@ export interface SelectRulesInput {
   customCheckIds?: readonly string[];
   /** Tool check ids (`tool:<id>`) that `--rule` may name without being unknown. */
   toolCheckIds?: readonly string[];
+  /** `--safe-mode`: a check that could execute project code is skipped, whatever else selects it. */
+  safeMode?: boolean;
 }
 
 /** Raised when `--rule` names an id the registry does not know. */
@@ -109,6 +112,8 @@ export function selectRules(input: SelectRulesInput): Selection {
   for (const rule of input.rules) {
     if (!profileIncludes(input.profile, REGISTRY_ORIGIN)) {
       skipped.push({ rule, reason: `not included in profile "${input.profile}"` });
+    } else if (input.safeMode === true && !runsInSafeMode("rule")) {
+      skipped.push({ rule, reason: "skipped by --safe-mode" });
     } else if (wanted !== undefined) {
       if (wanted.has(rule.id)) {
         selected.push(rule);
@@ -146,6 +151,8 @@ export interface SelectToolsInput {
    * when no tool id is named, tools stay profile-driven (unchanged behaviour).
    */
   only?: readonly string[];
+  /** `--safe-mode`: skip every adapter, since an adapter spawns its tool. */
+  safeMode?: boolean;
 }
 
 /**
@@ -172,6 +179,8 @@ export function selectTools(input: SelectToolsInput): ToolSelection {
     const settings = input.tools[adapter.toolId];
     if (!profileIncludes(input.profile, "tool")) {
       skippedTools.push({ adapter, reason: `not included in profile "${input.profile}"` });
+    } else if (input.safeMode === true && !runsInSafeMode("tool")) {
+      skippedTools.push({ adapter, reason: "skipped by --safe-mode" });
     } else if (wanted !== undefined) {
       if (wanted.has(adapter.checkId)) {
         tools.push(adapter);
@@ -211,6 +220,8 @@ export interface SelectCustomChecksInput {
   only?: readonly string[];
   /** `--no-custom`: skip every custom check, even one named by `--rule`. */
   noCustom?: boolean;
+  /** `--safe-mode`: a custom check runs a user command, so it is skipped too. */
+  safeMode?: boolean;
 }
 
 /**
@@ -229,6 +240,8 @@ export function selectCustomChecks(input: SelectCustomChecksInput): CustomSelect
       skippedCustom.push({ check, reason: "disabled by --no-custom" });
     } else if (!profileIncludes(input.profile, "custom")) {
       skippedCustom.push({ check, reason: `not included in profile "${input.profile}"` });
+    } else if (input.safeMode === true && !runsInSafeMode("custom-check")) {
+      skippedCustom.push({ check, reason: "skipped by --safe-mode" });
     } else if (wanted !== undefined) {
       if (wanted.has(check.checkId)) {
         checks.push(check);
@@ -268,6 +281,8 @@ export interface SelectCustomToolsInput {
   noCustom?: boolean;
   /** Repeatable `--rule` ids; a `tool:<id>` narrows custom tools, `--no-custom` still wins. */
   only?: readonly string[];
+  /** `--safe-mode`: a custom tool runs a user command, so it is skipped too. */
+  safeMode?: boolean;
 }
 
 /**
@@ -285,6 +300,8 @@ export function selectCustomTools(input: SelectCustomToolsInput): CustomToolSele
       skippedCustomTools.push({ tool, reason: "disabled by --no-custom" });
     } else if (!profileIncludes(input.profile, "tool")) {
       skippedCustomTools.push({ tool, reason: `not included in profile "${input.profile}"` });
+    } else if (input.safeMode === true && !runsInSafeMode("custom-tool")) {
+      skippedCustomTools.push({ tool, reason: "skipped by --safe-mode" });
     } else if (wanted !== undefined) {
       if (wanted.has(tool.checkId)) {
         tools.push(tool);

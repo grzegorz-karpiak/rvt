@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "check": {
+    "profile": "ci",
+    "failOn": "medium",
+    "rules": {
+      "RVT-PKG-001": { "enabled": true, "severity": "high" }
+    }
+  },
+  "tools": {
+    "knip": { "enabled": "disabled" },
+    "trivy": { "enabled": "disabled" },
+    "actionlint": { "enabled": "disabled" },
+    "zizmor": { "enabled": "disabled" }
+  }
+}

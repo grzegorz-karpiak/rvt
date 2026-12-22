@@ -50,6 +50,8 @@ export interface CheckOptions {
   noConfig: boolean;
   /** `--no-custom`: skip every custom check, even one named by `--rule`. */
   noCustom: boolean;
+  /** `--safe-mode`: skip every check that executes project code. */
+  safeMode: boolean;
   /** Injected by the CLI entry so this module never reads package.json. */
   rvtVersion: string;
 }
@@ -116,6 +118,7 @@ export async function runCheck(
       ruleConfig: config.check.rules,
       customCheckIds: config.customChecks.map((check) => check.checkId),
       toolCheckIds,
+      safeMode: options.safeMode,
     });
   } catch (error) {
     if (error instanceof UnknownRuleError) {
@@ -132,6 +135,7 @@ export async function runCheck(
     profile,
     tools: config.tools,
     only: options.rules,
+    safeMode: options.safeMode,
   });
 
   const customSelection: CustomSelection = selectCustomChecks({
@@ -139,6 +143,7 @@ export async function runCheck(
     profile,
     only: options.rules,
     noCustom: options.noCustom,
+    safeMode: options.safeMode,
   });
 
   const customToolSelection: CustomToolSelection = selectCustomTools({
@@ -146,6 +151,7 @@ export async function runCheck(
     profile,
     noCustom: options.noCustom,
     only: options.rules,
+    safeMode: options.safeMode,
   });
 
   const detection = await detectStack(options.root, { ignore });

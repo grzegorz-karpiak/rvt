@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type {
   EffectiveConfig,
+  EffectiveCustomCheck,
   EffectiveCustomTool,
   EffectiveToolConfig,
 } from "../../src/core/config/defaults.js";
@@ -10,6 +11,7 @@ import { assembleReport } from "../../src/core/report/assemble.js";
 import { PROFILE_NAMES, validateResultEnvelope } from "../../src/core/result/envelope.js";
 import {
   PROFILE_CAPABILITIES,
+  selectCustomChecks,
   selectCustomTools,
   selectRules,
   selectTools,
@@ -137,6 +139,13 @@ describe("selectRules", () => {
       "not selected by --rule",
       "not selected by --rule",
     ]);
+  });
+
+  it("keeps built-in rules running under --safe-mode: they are inspect-only", () => {
+    const selection = selectRules({ rules: RULES, profile: "quick", safeMode: true });
+
+    expect(ids(selection.selected)).toEqual(ids(RULES));
+    expect(selection.skipped).toEqual([]);
   });
 });
 
@@ -295,6 +304,72 @@ describe("selectTools", () => {
     expect(selection.tools).toEqual([]);
     expect(selection.skippedTools[0]?.reason).toContain('"quick"');
   });
+
+  it("skips every tool under --safe-mode, even one named by --rule", () => {
+    const selection = selectTools({
+      adapters: ADAPTERS,
+      profile: "ci",
+      tools: toolConfig(),
+      only: ["tool:knip"],
+      safeMode: true,
+    });
+
+    expect(selection.tools).toEqual([]);
+    expect(selection.skippedTools[0]?.reason).toBe("skipped by --safe-mode");
+  });
+});
+
+function customCheck(overrides: Partial<EffectiveCustomCheck> = {}): EffectiveCustomCheck {
+  return {
+    id: "lint",
+    checkId: "custom:lint",
+    enabled: true,
+    profiles: ["ci", "release"],
+    command: { command: "node", args: ["lint.mjs"] },
+    packageScript: null,
+    cwd: ".",
+    env: { mode: "inherit", allow: [], set: {} },
+    timeoutMs: 1_000,
+    output: "exit-code",
+    severity: "high",
+    ...overrides,
+  };
+}
+
+describe("selectCustomChecks", () => {
+  it("skips every custom check under --safe-mode, even one named by --rule", () => {
+    const selection = selectCustomChecks({
+      checks: [
+        customCheck(),
+        customCheck({
+          id: "script",
+          checkId: "custom:script",
+          command: null,
+          packageScript: "verify",
+        }),
+      ],
+      profile: "ci",
+      only: ["custom:lint"],
+      safeMode: true,
+    });
+
+    expect(selection.checks).toEqual([]);
+    expect(selection.skippedCustom.map((entry) => entry.reason)).toEqual([
+      "skipped by --safe-mode",
+      "skipped by --safe-mode",
+    ]);
+  });
+
+  it("keeps --no-custom as its own reason before safe mode", () => {
+    const selection = selectCustomChecks({
+      checks: [customCheck()],
+      profile: "ci",
+      noCustom: true,
+      safeMode: true,
+    });
+
+    expect(selection.skippedCustom[0]?.reason).toBe("disabled by --no-custom");
+  });
 });
 
 function customTool(overrides: Partial<EffectiveCustomTool> = {}): EffectiveCustomTool {
@@ -345,6 +420,18 @@ describe("selectCustomTools", () => {
     });
 
     expect(selection.tools.map((entry) => entry.id)).toEqual(["scanner"]);
+  });
+
+  it("skips every custom tool under --safe-mode, even one named by --rule", () => {
+    const selection = selectCustomTools({
+      tools: [customTool()],
+      profile: "ci",
+      only: ["tool:scanner"],
+      safeMode: true,
+    });
+
+    expect(selection.tools).toEqual([]);
+    expect(selection.skippedCustomTools[0]?.reason).toBe("skipped by --safe-mode");
   });
 });
 

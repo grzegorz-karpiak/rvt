@@ -27,6 +27,8 @@ export interface GlobalOptions {
   noConfig: boolean;
   /** `--no-custom`: skip every custom check. */
   noCustom: boolean;
+  /** `--safe-mode`: skip every check that executes project code. */
+  safeMode: boolean;
 }
 
 export interface StackOptions {
@@ -175,7 +177,9 @@ export function addConfigOptions(command: Command): Command {
 export function addGlobalOptions(command: Command): Command {
   return addIgnoreOption(
     addConfigOptions(addRuleOption(addProfileOption(addFailOnOption(addReportOptions(command))))),
-  ).addOption(new NoCustomOption("--no-custom", "skip every custom check"));
+  )
+    .addOption(new NoCustomOption("--no-custom", "skip every custom check"))
+    .addOption(new Option("--safe-mode", "skip checks that execute project code"));
 }
 
 /** Registers what `rvt stack` accepts: the shared report options plus `--ignore` and config. */
@@ -234,6 +238,7 @@ export function resolveGlobalOptions(command: Command): GlobalOptions {
     ignore: resolveOption<string[]>(command, "ignore"),
     noConfig: explicitOption<boolean>(command, "noConfig") === false,
     noCustom: explicitOption<boolean>(command, "noCustom") === false,
+    safeMode: resolveOption<boolean>(command, "safeMode"),
     ...(configPath === undefined ? {} : { configPath }),
     ...(output === undefined ? {} : { output }),
     ...(failOn === undefined ? {} : { failOn }),

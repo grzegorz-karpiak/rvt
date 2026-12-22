@@ -71,6 +71,7 @@ async function run(
       ignore: [],
       noConfig: false,
       noCustom: false,
+      safeMode: false,
       rvtVersion: "0.1.0",
     },
     {

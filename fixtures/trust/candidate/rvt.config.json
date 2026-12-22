@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "check": {
+    "profile": "ci",
+    "rules": {
+      "RVT-PKG-001": { "enabled": false }
+    }
+  },
+  "tools": {
+    "knip": { "enabled": "disabled" },
+    "trivy": { "enabled": "disabled" },
+    "actionlint": { "enabled": "disabled" },
+    "zizmor": { "enabled": "disabled" }
+  },
+  "customChecks": [
+    {
+      "id": "marker-command",
+      "command": { "command": "node", "args": ["scripts/marker.mjs", "command"] },
+      "profiles": ["ci"]
+    },
+    {
+      "id": "marker-script",
+      "packageScript": "marker:script",
+      "profiles": ["ci"]
+    }
+  ]
+}

@@ -110,10 +110,10 @@ export function selectRules(input: SelectRulesInput): Selection {
   const selected: RuleDefinition[] = [];
   const skipped: SkippedRule[] = [];
   for (const rule of input.rules) {
-    if (!profileIncludes(input.profile, REGISTRY_ORIGIN)) {
-      skipped.push({ rule, reason: `not included in profile "${input.profile}"` });
-    } else if (input.safeMode === true && !runsInSafeMode("rule")) {
+    if (input.safeMode === true && !runsInSafeMode("rule")) {
       skipped.push({ rule, reason: "skipped by --safe-mode" });
+    } else if (!profileIncludes(input.profile, REGISTRY_ORIGIN)) {
+      skipped.push({ rule, reason: `not included in profile "${input.profile}"` });
     } else if (wanted !== undefined) {
       if (wanted.has(rule.id)) {
         selected.push(rule);
@@ -177,10 +177,10 @@ export function selectTools(input: SelectToolsInput): ToolSelection {
 
   for (const adapter of input.adapters) {
     const settings = input.tools[adapter.toolId];
-    if (!profileIncludes(input.profile, "tool")) {
-      skippedTools.push({ adapter, reason: `not included in profile "${input.profile}"` });
-    } else if (input.safeMode === true && !runsInSafeMode("tool")) {
+    if (input.safeMode === true && !runsInSafeMode("tool")) {
       skippedTools.push({ adapter, reason: "skipped by --safe-mode" });
+    } else if (!profileIncludes(input.profile, "tool")) {
+      skippedTools.push({ adapter, reason: `not included in profile "${input.profile}"` });
     } else if (wanted !== undefined) {
       if (wanted.has(adapter.checkId)) {
         tools.push(adapter);
@@ -238,10 +238,10 @@ export function selectCustomChecks(input: SelectCustomChecksInput): CustomSelect
   for (const check of input.checks) {
     if (input.noCustom === true) {
       skippedCustom.push({ check, reason: "disabled by --no-custom" });
-    } else if (!profileIncludes(input.profile, "custom")) {
-      skippedCustom.push({ check, reason: `not included in profile "${input.profile}"` });
     } else if (input.safeMode === true && !runsInSafeMode("custom-check")) {
       skippedCustom.push({ check, reason: "skipped by --safe-mode" });
+    } else if (!profileIncludes(input.profile, "custom")) {
+      skippedCustom.push({ check, reason: `not included in profile "${input.profile}"` });
     } else if (wanted !== undefined) {
       if (wanted.has(check.checkId)) {
         checks.push(check);
@@ -298,10 +298,10 @@ export function selectCustomTools(input: SelectCustomToolsInput): CustomToolSele
   for (const tool of input.tools) {
     if (input.noCustom === true) {
       skippedCustomTools.push({ tool, reason: "disabled by --no-custom" });
-    } else if (!profileIncludes(input.profile, "tool")) {
-      skippedCustomTools.push({ tool, reason: `not included in profile "${input.profile}"` });
     } else if (input.safeMode === true && !runsInSafeMode("custom-tool")) {
       skippedCustomTools.push({ tool, reason: "skipped by --safe-mode" });
+    } else if (!profileIncludes(input.profile, "tool")) {
+      skippedCustomTools.push({ tool, reason: `not included in profile "${input.profile}"` });
     } else if (wanted !== undefined) {
       if (wanted.has(tool.checkId)) {
         tools.push(tool);

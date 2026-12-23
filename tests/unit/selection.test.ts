@@ -317,6 +317,18 @@ describe("selectTools", () => {
     expect(selection.tools).toEqual([]);
     expect(selection.skippedTools[0]?.reason).toBe("skipped by --safe-mode");
   });
+
+  it("reports --safe-mode before the profile: a quick run still says why the tool was skipped", () => {
+    const selection = selectTools({
+      adapters: ADAPTERS,
+      profile: "quick",
+      tools: toolConfig(),
+      safeMode: true,
+    });
+
+    expect(selection.tools).toEqual([]);
+    expect(selection.skippedTools[0]?.reason).toBe("skipped by --safe-mode");
+  });
 });
 
 function customCheck(overrides: Partial<EffectiveCustomCheck> = {}): EffectiveCustomCheck {
@@ -369,6 +381,17 @@ describe("selectCustomChecks", () => {
     });
 
     expect(selection.skippedCustom[0]?.reason).toBe("disabled by --no-custom");
+  });
+
+  it("reports --safe-mode before the profile for custom checks", () => {
+    const selection = selectCustomChecks({
+      checks: [customCheck()],
+      profile: "quick",
+      safeMode: true,
+    });
+
+    expect(selection.checks).toEqual([]);
+    expect(selection.skippedCustom[0]?.reason).toBe("skipped by --safe-mode");
   });
 });
 
@@ -427,6 +450,17 @@ describe("selectCustomTools", () => {
       tools: [customTool()],
       profile: "ci",
       only: ["tool:scanner"],
+      safeMode: true,
+    });
+
+    expect(selection.tools).toEqual([]);
+    expect(selection.skippedCustomTools[0]?.reason).toBe("skipped by --safe-mode");
+  });
+
+  it("reports --safe-mode before the profile for custom tools", () => {
+    const selection = selectCustomTools({
+      tools: [customTool()],
+      profile: "quick",
       safeMode: true,
     });
 

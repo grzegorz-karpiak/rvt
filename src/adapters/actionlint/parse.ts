@@ -25,9 +25,10 @@ export type ActionlintParseResult =
 const HINT = "Run actionlint -format '{{json .}}' by hand in the project to see its output.";
 
 /**
- * Parses the JSONL stream. An empty stream is a clean run (actionlint prints
- * nothing when it finds no problem); a malformed line or record is a typed
- * error, never a silent pass.
+ * Parses actionlint JSON output. Real actionlint emits `-format '{{json .}}'` as
+ * a single JSON array; some recorded fixtures use JSONL (one object per line).
+ * An empty stream is a clean run. A malformed record is a typed error, never a
+ * silent pass.
  */
 export function parseActionlintOutput(stdout: string): ActionlintParseResult {
   const text = stdout.trim();
@@ -35,8 +36,34 @@ export function parseActionlintOutput(stdout: string): ActionlintParseResult {
     return { ok: true, issues: [] };
   }
 
-  const issues: ActionlintIssue[] = [];
+  const whole = parseWhole(text);
+  if (whole !== undefined) {
+    return whole;
+  }
+
+  return parseJsonLines(text);
+}
+
+/** Parses the whole stream as one JSON value (array or single object). */
+function parseWhole(text: string): ActionlintParseResult | undefined {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (Array.isArray(value)) {
+    return parseRecords(value, (index) => `actionlint's item ${index + 1}`);
+  }
+  if (isRecord(value)) {
+    return parseRecords([value], () => "actionlint's output");
+  }
+  return invalid("actionlint's output is not a JSON array or object");
+}
+
+function parseJsonLines(text: string): ActionlintParseResult {
   const lines = text.split(/\r?\n/);
+  const issues: ActionlintIssue[] = [];
   for (const [index, line] of lines.entries()) {
     if (line.trim() === "") {
       continue;
@@ -47,33 +74,62 @@ export function parseActionlintOutput(stdout: string): ActionlintParseResult {
     } catch {
       return invalid(`actionlint's line ${index + 1} is not valid JSON`);
     }
-    if (!isRecord(record)) {
-      return invalid(`actionlint's line ${index + 1} is not a JSON object`);
+    const parsed = parseRecord(record, `actionlint's line ${index + 1}`);
+    if (!parsed.ok) {
+      return parsed;
     }
-    const message = textValue(record.message);
-    if (message === undefined) {
-      return invalid(`actionlint's line ${index + 1} has no message`);
+    issues.push(parsed.issue);
+  }
+  return { ok: true, issues };
+}
+
+function parseRecords(
+  records: readonly unknown[],
+  label: (index: number) => string,
+): ActionlintParseResult {
+  const issues: ActionlintIssue[] = [];
+  for (const [index, record] of records.entries()) {
+    const parsed = parseRecord(record, label(index));
+    if (!parsed.ok) {
+      return parsed;
     }
-    const file = textValue(record.filepath);
-    if (file === undefined) {
-      return invalid(`actionlint's line ${index + 1} has no filepath`);
-    }
-    const lineNumber = positiveInteger(record.line);
-    const column = positiveInteger(record.column);
-    const kind = textValue(record.kind);
-    issues.push({
+    issues.push(parsed.issue);
+  }
+  return { ok: true, issues };
+}
+
+type ActionlintRecordResult =
+  | { ok: true; issue: ActionlintIssue }
+  | { ok: false; code: "RVT_PARSE_ERROR"; message: string; hint?: string };
+
+function parseRecord(record: unknown, label: string): ActionlintRecordResult {
+  if (!isRecord(record)) {
+    return invalid(`${label} is not a JSON object`);
+  }
+  const message = textValue(record.message);
+  if (message === undefined) {
+    return invalid(`${label} has no message`);
+  }
+  const file = textValue(record.filepath);
+  if (file === undefined) {
+    return invalid(`${label} has no filepath`);
+  }
+  const lineNumber = positiveInteger(record.line);
+  const column = positiveInteger(record.column);
+  const kind = textValue(record.kind);
+  return {
+    ok: true,
+    issue: {
       message,
       file,
       ...(lineNumber === undefined ? {} : { line: lineNumber }),
       ...(column === undefined ? {} : { column }),
       ...(kind === undefined ? {} : { kind }),
-    });
-  }
-
-  return { ok: true, issues };
+    },
+  };
 }
 
-function invalid(message: string): ActionlintParseResult {
+function invalid(message: string): { ok: false; code: "RVT_PARSE_ERROR"; message: string; hint: string } {
   return { ok: false, code: "RVT_PARSE_ERROR", message, hint: HINT };
 }
 

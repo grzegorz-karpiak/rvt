@@ -60,6 +60,8 @@ async function tempProject(): Promise<string> {
   );
   await mkdir(path.join(root, ".github/workflows"), { recursive: true });
   await writeFile(path.join(root, ".github/workflows/broken.yml"), BROKEN_WORKFLOW, "utf8");
+  // actionlint exits with code 3 when it cannot discover a project root.
+  await execFileAsync("git", ["init", "-q"], { cwd: root });
   return root;
 }
 

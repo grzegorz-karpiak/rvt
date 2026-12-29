@@ -182,7 +182,12 @@ describe("rvt tools", () => {
     const root = await project({
       "rvt.config.json": {
         version: 1,
-        tools: { knip: { enabled: "disabled" }, trivy: { enabled: "disabled" } },
+        tools: {
+          knip: { enabled: "disabled" },
+          trivy: { enabled: "disabled" },
+          actionlint: { enabled: "disabled" },
+          zizmor: { enabled: "disabled" },
+        },
       },
     });
 

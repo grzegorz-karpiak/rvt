@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -65,6 +65,12 @@ async function tempCopy(): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), "rvt-trivy-smoke-"));
   created.push(root);
   await cp(fixture, root, { recursive: true });
+  // rvt check requires a JS/TS project root (package.json present).
+  await writeFile(
+    path.join(root, "package.json"),
+    `${JSON.stringify({ name: "trivy-smoke", version: "1.0.0", private: true, dependencies: { lodash: "4.17.15" } }, null, 2)}\n`,
+    "utf8",
+  );
   return root;
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "@grzegorz-karpiak/rvt",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "Deterministic verification for agent-driven development.",
   "private": false,
   "type": "module",

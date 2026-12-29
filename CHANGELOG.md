@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0-beta.1] - 2026-12-29
+
+### Fixed
+
+- Actionlint adapter: accept real `actionlint -format '{{json .}}'` JSON array output (while keeping JSONL support), so workflow findings are reported instead of a parse error.
+- CI smoke-tool installs: download Trivy/actionlint tarballs under the original asset filename so checksum verification (`sha256sum -c`) matches the checksums file entry.
+- Smoke and trust fixtures: make the real-tool smoke tests deterministic in CI and move the trust-candidate marker script out of the gitignored `scripts/` path so the fixture is present in checkouts.
+- Windows process test: tolerate PATH injection during process creation in the replace-env integration test.
+
+### Changed
+
+- Bump fixture manifest versions (`fastify`, `@nestjs/core`) to patched same-major releases and store the intentionally vulnerable Trivy smoke lockfile under a non-manifest filename.
+
 ## [0.1.0-beta.0] - 2026-12-29
 
 ### Public beta

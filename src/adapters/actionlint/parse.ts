@@ -129,7 +129,12 @@ function parseRecord(record: unknown, label: string): ActionlintRecordResult {
   };
 }
 
-function invalid(message: string): { ok: false; code: "RVT_PARSE_ERROR"; message: string; hint: string } {
+function invalid(message: string): {
+  ok: false;
+  code: "RVT_PARSE_ERROR";
+  message: string;
+  hint: string;
+} {
   return { ok: false, code: "RVT_PARSE_ERROR", message, hint: HINT };
 }
 

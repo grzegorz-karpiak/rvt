@@ -160,6 +160,14 @@ node bin/rvt.js check --profile ci --format sarif --output rvt.sarif
 
 Custom tools appear as `tool:<id>`, run in the `ci`/`release` profiles only, and keep the original scanner name and native rule id in the findings. SARIF input is strict: an unsupported version or malformed document is an `error`, never an empty pass. The exported SARIF 2.1.0 document validates against the official schema and carries stable fingerprints plus the source metadata of every finding (only findings with a real location can be represented).
 
+## CI trust model
+
+RVT can run as an authoritative PR gate: the policy comes from the trusted base branch and the candidate is only inspected. `--safe-mode` skips every check that executes project code (tool adapters, custom checks and custom tools) with the reason `skipped by --safe-mode`, so no candidate code runs in the gate job; built-in rules keep running. The trusted policy is loaded with `--config` and cannot be disabled by the candidate's own config; exit codes stay `0`/`1`/`2`.
+
+- [`docs/ci.md`](./docs/ci.md) - RVT as a CI gate: the two-checkout model, read-only gate job, separate SARIF upload job, branch protection.
+- [`docs/policy-trust.md`](./docs/policy-trust.md) - the trust model, fork PR guidance, why `pull_request_target` is safe only in this shape.
+- [`docs/ci/github-actions.yml`](./docs/ci/github-actions.yml) - example workflow (not auto-installed).
+
 ## Agent workflow
 
 Coding agents follow the same loop as a developer: run the quick profile as JSON, read the statuses and findings, open a rule's documentation, fix the cause, rerun the affected rule, and finish with the CI profile. The `rvt-verify` Skill packages that loop with the six statuses, the safety rules (never weaken a rule or silence a finding, never report an unverified status as passed) and per-host installation notes:

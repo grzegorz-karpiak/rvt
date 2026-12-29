@@ -88,6 +88,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fingerprints and source properties; only findings with a real location are
   emitted and the JSON/terminal reports stay unchanged.
 - `--no-custom` now also skips custom tools.
+- The CI trust model: a trusted base-branch policy loaded with `--config` cannot be disabled by the candidate; `--safe-mode` skips every executing check (tool adapters, custom checks, custom tools) with the reason `skipped by --safe-mode`, and exit codes stay `0`/`1`/`2`; verified by two-ref trust fixtures and the acceptance demo.
+- `docs/ci.md` and `docs/policy-trust.md`: the trust model, fork PR guidance, why `pull_request_target` is safe only in this shape, CODEOWNERS/branch protection and the SARIF upload trade-off; `docs/ci/github-actions.yml` is the example gate workflow (not auto-installed).
 
 - `RVT-CI-001` (workflow runs a package script that does not exist) and
   `RVT-CI-002` (workflow Node version does not satisfy `engines.node`), with a

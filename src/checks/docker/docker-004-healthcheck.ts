@@ -49,11 +49,6 @@ const KNOWN_BASE_BINARIES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["busybox", ALPINE_BINARIES],
 ]);
 
-interface InspectedHealthcheck {
-  /** The command text, bounded when rendered. */
-  command: string;
-}
-
 export const docker004HealthcheckRule: RuleDefinition = {
   id: RULE_ID,
   title: "Healthcheck binary missing from the final stage",

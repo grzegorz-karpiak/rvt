@@ -41,6 +41,11 @@
     "email": "grzegorz@karpiak.pl",
     "url": "https://karpiak.pl"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/grzegorz-karpiak/rvt.git"
+  },
+  "homepage": "https://github.com/grzegorz-karpiak/rvt",
   "license": "Apache-2.0",
   "devEngines": {
     "packageManager": {

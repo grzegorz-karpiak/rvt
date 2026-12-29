@@ -51,6 +51,7 @@ describe("scanRunScript", () => {
   });
 
   it("notes dynamic and incomplete invocations instead of guessing", () => {
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: ${{ }} is GitHub Actions syntax, not a JS template placeholder
     const dynamic = scanRunScript("pnpm run ${{ matrix.script }}");
     expect(dynamic.invocations).toEqual([]);
     expect(dynamic.notes[0]).toContain("dynamic script");

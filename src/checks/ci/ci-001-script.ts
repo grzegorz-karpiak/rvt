@@ -37,6 +37,7 @@ export const ci001ScriptRule: RuleDefinition = {
   rationale:
     "A workflow step that runs a renamed or deleted script fails only in CI, after the push; the workflow and the manifest are two files that drift silently.",
   detection:
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: ${{ }} is GitHub Actions syntax, not a JS template placeholder
     "Parses .github/workflows with the shared ignore policy, splits every run script into simple commands and recognizes npm run/test/start/stop/restart, pnpm run/test, yarn run/test and bun run/test. The effective working directory is step > job default > workflow default > root; the nearest package.json decides. Dynamic `${{ }}` calls are notes.",
   limitations:
     "Only the documented package-manager forms are recognized (a bare `pnpm <script>` or flags before the subcommand are not); `cd` inside a run script is not followed; shell aliases and variables are not expanded; package.json is the nearest one, not the workspace graph.",

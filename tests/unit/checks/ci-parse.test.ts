@@ -68,6 +68,7 @@ describe("parseWorkflows", () => {
     ).toEqual([
       ["24", "matrix", false],
       ["26", "matrix", false],
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: ${{ }} is GitHub Actions syntax, not a JS template placeholder
       ["${{ matrix.node-version }}", "node-version", true],
     ]);
   });
@@ -78,6 +79,7 @@ describe("parseWorkflows", () => {
       (workflow) => workflow.file === ".github/workflows/dynamic.yml",
     );
 
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: ${{ }} is GitHub Actions syntax, not a JS template placeholder
     expect(file?.jobs[0]?.steps[0]?.run).toBe("pnpm run ${{ matrix.script }}");
   });
 

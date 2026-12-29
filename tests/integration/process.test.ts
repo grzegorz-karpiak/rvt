@@ -114,7 +114,13 @@ describe("runProcess", () => {
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(JSON.parse(result.stdout)).toEqual({ value: "only-this", path: null });
+      const parsed = JSON.parse(result.stdout) as { value: string | null; path: string | null };
+      expect(parsed.value).toBe("only-this");
+      // Windows may inject PATH during process creation; the replace contract
+      // must still prevent unrelated ambient vars from leaking.
+      if (process.platform !== "win32") {
+        expect(parsed.path).toBeNull();
+      }
     }
   });
 

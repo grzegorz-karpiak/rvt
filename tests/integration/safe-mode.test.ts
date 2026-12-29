@@ -142,8 +142,12 @@ describe("--safe-mode trust fixtures", () => {
 
   it("control: without --safe-mode the candidate's own checks do run", async () => {
     const root = await prepareCandidate();
-    const { exitCode } = await check(root, { configPath: "rvt.config.json" });
+    const { exitCode, envelope } = await check(root, { configPath: "rvt.config.json" });
 
+    const failing = envelope.checks
+      .filter((entry) => entry.status === "failed" || entry.status === "error")
+      .map((entry) => ({ id: entry.checkId, status: entry.status, reason: entry.reason }));
+    expect(failing).toEqual([]);
     expect(exitCode).toBe(0);
     expect(await readFile(path.join(root, "marker-command.txt"), "utf8")).toBe("executed\n");
     expect(await readFile(path.join(root, "marker-script.txt"), "utf8")).toBe("executed\n");

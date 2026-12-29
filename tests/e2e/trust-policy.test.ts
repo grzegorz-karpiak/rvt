@@ -100,8 +100,13 @@ describe("trusted policy over a candidate checkout", () => {
       "json",
     ]);
 
+    const envelope = parseEnvelope(stdout);
+    const failing = envelope.checks
+      .filter((entry) => entry.status === "failed" || entry.status === "error")
+      .map((entry) => ({ id: entry.checkId, status: entry.status, reason: entry.reason }));
+    expect(failing).toEqual([]);
     expect(exitCode).toBe(0);
-    const rule = checkEntry(parseEnvelope(stdout), "builtin:RVT-PKG-001");
+    const rule = checkEntry(envelope, "builtin:RVT-PKG-001");
     expect(rule.status).toBe("skipped");
     expect(rule.reason).toBe("disabled by config");
   });

@@ -1,5 +1,7 @@
 # RVT - Release Verification Toolkit
 
+[![CI](https://github.com/grzegorz-karpiak/rvt/actions/workflows/ci.yml/badge.svg)](https://github.com/grzegorz-karpiak/rvt/actions/workflows/ci.yml)
+
 **Deterministic verification for agent-driven development.**
 
 RVT is a lightweight, local-first verification toolkit for JavaScript and TypeScript applications. It combines built-in deterministic checks, maintained integrations with established tools, and user-defined checks behind one CLI, an agent-friendly JSON interface and CI/CD workflows.

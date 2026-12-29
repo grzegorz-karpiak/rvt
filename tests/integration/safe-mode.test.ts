@@ -146,7 +146,7 @@ describe("--safe-mode trust fixtures", () => {
 
     const failing = envelope.checks
       .filter((entry) => entry.status === "failed" || entry.status === "error")
-      .map((entry) => ({ id: entry.checkId, status: entry.status, reason: entry.reason }));
+      .map((entry) => ({ id: entry.checkId, status: entry.status, reason: entry.reason, findings: entry.findings }));
     expect(failing).toEqual([]);
     expect(exitCode).toBe(0);
     expect(await readFile(path.join(root, "marker-command.txt"), "utf8")).toBe("executed\n");

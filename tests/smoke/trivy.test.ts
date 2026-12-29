@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -65,6 +65,13 @@ async function tempCopy(): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), "rvt-trivy-smoke-"));
   created.push(root);
   await cp(fixture, root, { recursive: true });
+  // Stored under a non-manifest name so Dependabot does not scan this
+  // intentionally-vulnerable fixture; materialize the real lockfile name in the
+  // temp copy so Trivy scans it.
+  await rename(
+    path.join(root, "package-lock.vulnerable.json"),
+    path.join(root, "package-lock.json"),
+  );
   // rvt check requires a JS/TS project root (package.json present).
   await writeFile(
     path.join(root, "package.json"),

@@ -103,7 +103,7 @@ describe("trusted policy over a candidate checkout", () => {
     const envelope = parseEnvelope(stdout);
     const failing = envelope.checks
       .filter((entry) => entry.status === "failed" || entry.status === "error")
-      .map((entry) => ({ id: entry.checkId, status: entry.status, reason: entry.reason }));
+      .map((entry) => ({ id: entry.checkId, status: entry.status, reason: entry.reason, findings: entry.findings }));
     expect(failing).toEqual([]);
     expect(exitCode).toBe(0);
     const rule = checkEntry(envelope, "builtin:RVT-PKG-001");

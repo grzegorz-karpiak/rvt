@@ -2,6 +2,6 @@
   "name": "trust-candidate",
   "version": "1.0",
   "scripts": {
-    "marker:script": "node scripts/marker.mjs script"
+    "marker:script": "node marker.mjs script"
   }
 }

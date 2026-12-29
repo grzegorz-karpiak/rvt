@@ -15,7 +15,7 @@
   "customChecks": [
     {
       "id": "marker-command",
-      "command": { "command": "node", "args": ["scripts/marker.mjs", "command"] },
+      "command": { "command": "node", "args": ["marker.mjs", "command"] },
       "profiles": ["ci"]
     },
     {

@@ -2,7 +2,7 @@
 
 - **Category:** `package-metadata`
 - **Default severity:** `medium`
-- **Since:** `0.1.0`
+- **Since:** `0.1.0-beta.0`
 - **Applies to:** every `package.json` in the repository graph (the root and, from Stage 2, workspace manifests), once per manifest.
 
 ## What it checks

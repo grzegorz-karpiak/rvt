@@ -27,7 +27,7 @@ node bin/rvt.js --help
 
 RVT is published as `@grzegorz-karpiak/rvt` on npm (tag `next`). It is a
 public beta: no semver or API stability promises are made during the beta
-period. See [Compatibility policy](./docs/compatibility.md).
+period.
 
 
 ## Usage
@@ -194,7 +194,6 @@ Coding agents follow the same loop as a developer: run the quick profile as JSON
 - [`docs/tools/trivy.md`](./docs/tools/trivy.md) - Trivy integration: scanners, database lifecycle, mapping and limits
 - [`docs/tools/actionlint.md`](./docs/tools/actionlint.md) - actionlint integration: versions, configuration, JSONL mapping and limits
 - [`docs/tools/zizmor.md`](./docs/tools/zizmor.md) - zizmor integration: offline default, online opt-in, JSON v1 mapping and limits
-- [`AGENTS.md`](./AGENTS.md) - repository rules for humans and agents
 
 ## Development
 

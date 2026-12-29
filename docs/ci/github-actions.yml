@@ -1,0 +1,97 @@
+# Example: RVT as an authoritative PR gate on GitHub.
+#
+# Copy this file to .github/workflows/rvt-gate.yml and bump the pinned RVT
+# version deliberately. The trust model is documented in docs/policy-trust.md:
+#
+# - The policy (rvt.config.json) comes from the base branch, never from the PR.
+# - The candidate tree is only inspected: --safe-mode skips every check that
+#   executes project code, and nothing is installed from the candidate tree.
+# - The gate job is read-only; only the SARIF upload job may write.
+# - No secrets are used anywhere.
+#
+# pull_request_target keeps the workflow definition and the policy on the base
+# branch, even for fork PRs. It is safe ONLY in this shape: never add a step
+# that installs or runs code from the candidate checkout.
+
+name: RVT gate
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: rvt-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: gate (read-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the trusted policy (base ref)
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+
+      - name: Check out the candidate (head ref, never executed)
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: workspace
+          persist-credentials: false
+
+      # The loader only accepts a config inside the project root, so the
+      # trusted policy replaces any candidate-provided .trusted/ directory.
+      - name: Place the trusted policy inside the candidate root
+        run: |
+          rm -rf workspace/.trusted
+          mkdir -p workspace/.trusted
+          cp trusted/rvt.config.json workspace/.trusted/rvt.config.json
+
+      # The version is pinned on purpose: a floating tag in a trusted gate is a
+      # supply-chain risk. Bump it in a reviewed change.
+      - name: Run RVT in safe mode
+        run: >
+          npx --yes @grzegorz-karpiak/rvt@0.1.0-beta.0 check --root workspace
+          --config .trusted/rvt.config.json --profile ci --safe-mode
+          --format sarif --output rvt.sarif
+
+      - name: Keep the SARIF report (RVT exits 1 on findings)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rvt-sarif
+          path: rvt.sarif
+          if-no-files-found: ignore
+          retention-days: 7
+
+  upload-sarif:
+    name: upload SARIF
+    needs: gate
+    if: always() && needs.gate.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Fetch the SARIF report
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: rvt-sarif
+
+      - name: Upload to code scanning
+        if: hashFiles('rvt.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: rvt.sarif
+          ref: refs/pull/${{ github.event.pull_request.number }}/head
+          sha: ${{ github.event.pull_request.head.sha }}

@@ -10,8 +10,11 @@ coverage/
 scripts/
 .opencode/
 planning/
-docs/*
-!docs/rules/
-!docs/tools/
 tests/ruleset/no-llm-deterministic.md
 AGENTS.md
+docs/initial/
+docs/BACKLOG.md
+docs/DECISIONS.md
+docs/PLAN.md
+docs/ROADMAP.md
+docs/STATE.md

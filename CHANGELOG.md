@@ -5,7 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.0-beta.0] - 2026-12-29
+
+### Public beta
+
+This is the first public release of RVT, published as `@grzegorz-karpiak/rvt`
+on npm (tag `next`). It is a **beta**: no semver or API stability promises are
+made during the beta period. The `1.0.0` release will lock the result
+contract, the CLI surface and the configuration schema. See
+`docs/compatibility.md` for the compatibility policy.
 
 ### Added
 
@@ -121,16 +129,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Skill, runs it on a temp copy of a fixture, asserts per-command exit-code sets,
   parses `--format json` output and checks the relative links.
 
-## [0.1.0] - 2026-08-14
 
-First usable check.
-
-### Added
-
-- `rvt check` with `--root`, `--format terminal|json`, `--output`, `--color`,
-  `--fail-on` and exit codes 0/1/2/130.
-- Minimal JavaScript/TypeScript stack detection with evidence.
-- `RVT-PKG-001`, validating `package.json` manifest fields.
-- Versioned result contract v1 with a generated JSON Schema, plus terminal and
-  JSON reporters.
-- Cross-platform GitHub Actions CI matrix and a short usage guide in `README.md`.

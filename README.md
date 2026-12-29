@@ -8,7 +8,16 @@ RVT is the verifier, not the implementer: coding agents make changes, RVT indepe
 
 ## Quick start
 
-Requirements: Node.js 22 or newer and pnpm 12.29.0.
+Requirements: Node.js 22 or newer.
+
+### Install from npm (public beta)
+
+```bash
+npm install -D @grzegorz-karpiak/rvt@next
+npx rvt --help
+```
+
+### Run from a checkout
 
 ```bash
 pnpm install
@@ -16,7 +25,10 @@ pnpm build
 node bin/rvt.js --help
 ```
 
-The package is not published yet, so run the CLI from a checkout with `node bin/rvt.js` (or just `rvt` when the binary is on your `PATH`).
+RVT is published as `@grzegorz-karpiak/rvt` on npm (tag `next`). It is a
+public beta: no semver or API stability promises are made during the beta
+period. See [Compatibility policy](./docs/compatibility.md).
+
 
 ## Usage
 

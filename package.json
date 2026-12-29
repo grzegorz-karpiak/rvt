@@ -1,8 +1,8 @@
 {
-  "name": "rvt",
-  "version": "0.1.0",
+  "name": "@grzegorz-karpiak/rvt",
+  "version": "0.1.0-beta.0",
   "description": "Deterministic verification for agent-driven development.",
-  "private": true,
+  "private": false,
   "type": "module",
   "bin": {
     "rvt": "./bin/rvt.js"
@@ -12,6 +12,9 @@
     "dist",
     "schema"
   ],
+  "publishConfig": {
+    "tag": "next"
+  },
   "engines": {
     "node": ">=22"
   },

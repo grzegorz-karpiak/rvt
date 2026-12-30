@@ -13,6 +13,7 @@
     "schema"
   ],
   "publishConfig": {
+    "access": "public",
     "tag": "next"
   },
   "engines": {
